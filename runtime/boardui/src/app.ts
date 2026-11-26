@@ -28,8 +28,6 @@ async function boot(force = false): Promise<void> {
   if (cache === null) {
     shell();
     setCache(await fetchData());
-    // 记下"这份数据是什么时候取到的" —— 页头的 LIVE / 快照 靠它说实话。
-    (window as unknown as { __ancLoadedAt?: number }).__ancLoadedAt = Date.now();
   }
   shell();
   loadForPage();
@@ -51,17 +49,15 @@ async function quietRefresh(): Promise<void> {
   try {
     next = await fetchData();
   } catch {
-    return; // 取不到就保持现状：旧数据比空白好，页头的"快照"徽标已经说明了新鲜度
+    return; // 保留上一次成功载入的数据。
   }
   if (cache !== null && fingerprint(cache) === fingerprint(next)) {
-    (window as unknown as { __ancLoadedAt?: number }).__ancLoadedAt = Date.now();
     return; // 数据没变：连重绘都不做，页面一动不动
   }
   const scrollY = window.scrollY;
   const active = document.activeElement as HTMLElement | null;
   const focusKey = active && active.id ? "#" + active.id : "";
   setCache(next);
-  (window as unknown as { __ancLoadedAt?: number }).__ancLoadedAt = Date.now();
   suppressEnter();
   shell();
   loadForPage();
@@ -72,18 +68,15 @@ async function quietRefresh(): Promise<void> {
   }
 }
 
-// fingerprint 是"这份数据变没变"的判据：只取会改变屏幕的那几样。
-// 不用 JSON.stringify(整个 data) —— 它包含时间戳，每 3 秒就变，等于永远判定为"变了"。
+// 网关依据、联系人或队列接入状态都会改变总览，即使异常数量没变。
+// generated_at 表示读取时刻，不参与判断，避免每次轮询都重建页面。
 function fingerprint(d: Data): string {
   const b = d.board;
-  const counts = [
-    d.approvals?.count ?? -1,
-    d.timeline?.cases?.length ?? -1,
-    d.audit?.total ?? -1,
-    d.runtime?.bots?.filter((x: { state: string }) => x.state === "fail").length ?? -1,
-    d.issues ? d.issues.fatal.length + d.issues.warn.length : -1,
-  ].join(",");
-  return [b?.schema ?? "", b?.company?.name ?? "", counts].join("|");
+  return JSON.stringify([
+    d.err, b?.schema, b?.company, b?.domains, b?.members, b?.projects, b?.agents,
+    d.issues, d.runtime, d.runtimeErr, d.approvals, d.approvalsErr,
+    d.timeline?.cases?.length, d.audit?.wired, d.audit?.total, d.audit?.records?.slice(0, 3),
+  ]);
 }
 
 // suppressEnter：让这一轮 shell 不播进场动画（那是换页的语言，不是数据更新的语言）。

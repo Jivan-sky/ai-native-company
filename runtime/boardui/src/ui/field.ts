@@ -21,6 +21,14 @@ export function mountField(scope: HTMLElement, d: Data): void {
   const ctx = canvas.getContext("2d");
   if (!ctx) return;
   const light = currentTheme() === "light";
+  const style = getComputedStyle(canvas);
+  const color = {
+    core: style.getPropertyValue("--graph-core").trim(),
+    domain: style.getPropertyValue("--graph-domain").trim(),
+    project: style.getPropertyValue("--graph-project").trim(),
+    member: style.getPropertyValue("--graph-member").trim(),
+    bot: style.getPropertyValue("--graph-bot").trim(),
+  };
   const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const nodes: FieldNode[] = [];
   const links: FieldLink[] = [];
@@ -55,7 +63,7 @@ export function mountField(scope: HTMLElement, d: Data): void {
         ph: i * 0.7,
       });
     }
-    nodes.push({ x: cx, y: cy, r: 5.5, color: light ? "36,38,34" : "236,236,232", label: "ANC", kind: "core" });
+    nodes.push({ x: cx, y: cy, r: 5.5, color: color.core, label: "ANC", kind: "core" });
 
     const domainPos = new Map<string, number>();
     const domains = d.board ? d.board.domains : [];
@@ -64,9 +72,9 @@ export function mountField(scope: HTMLElement, d: Data): void {
       const x = domains[i]!;
       const a = 0.2 + (i / Math.max(1, dn)) * TAU;
       const idx = nodes.length;
-      nodes.push({ x: cx + Math.cos(a) * span * 0.27, y: cy + Math.sin(a) * span * 0.23, r: 4.2, color: light ? "158,118,38" : "230,207,152", label: x.name, kind: "domain" });
+      nodes.push({ x: cx + Math.cos(a) * span * 0.27, y: cy + Math.sin(a) * span * 0.23, r: 4.2, color: color.domain, label: x.name, kind: "domain" });
       domainPos.set(x.slug, idx);
-      links.push({ a: 0, b: idx, color: light ? "158,118,38" : "230,207,152", seed: (i * 0.17) % 1, bend: 0.10 });
+      links.push({ a: 0, b: idx, color: color.domain, seed: (i * 0.17) % 1, bend: 0.10 });
     }
 
     const projectPos = new Map<string, number>();
@@ -76,9 +84,9 @@ export function mountField(scope: HTMLElement, d: Data): void {
       const x = projects[i]!;
       const a = 1.25 + (i / Math.max(1, pn)) * TAU;
       const idx = nodes.length;
-      nodes.push({ x: cx + Math.cos(a) * span * 0.42, y: cy + Math.sin(a) * span * 0.34, r: 3.4, color: light ? "104,96,178" : "195,188,242", label: x.name, kind: "project" });
+      nodes.push({ x: cx + Math.cos(a) * span * 0.42, y: cy + Math.sin(a) * span * 0.34, r: 3.4, color: color.project, label: x.name, kind: "project" });
       projectPos.set(x.slug, idx);
-      links.push({ a: domainPos.get(x.domain) ?? 0, b: idx, color: light ? "104,96,178" : "195,188,242", seed: (i * 0.13 + 0.3) % 1, bend: 0.14 });
+      links.push({ a: domainPos.get(x.domain) ?? 0, b: idx, color: color.project, seed: (i * 0.13 + 0.3) % 1, bend: 0.14 });
     }
 
     const members = d.board ? d.board.members : [];
@@ -87,13 +95,13 @@ export function mountField(scope: HTMLElement, d: Data): void {
       const x = members[i]!;
       const a = 2.4 + (i / Math.max(1, mn)) * TAU;
       const idx = nodes.length;
-      nodes.push({ x: cx + Math.cos(a) * span * 0.56, y: cy + Math.sin(a) * span * 0.44, r: 2.4, color: light ? "42,132,108" : "172,224,207", label: x.display_name || x.name, kind: "member" });
+      nodes.push({ x: cx + Math.cos(a) * span * 0.56, y: cy + Math.sin(a) * span * 0.44, r: 2.4, color: color.member, label: x.display_name || x.name, kind: "member" });
       let di = 0;
       for (const s of x.domains) {
         const hit = domainPos.get(s);
         if (hit !== undefined) { di = hit; break; }
       }
-      links.push({ a: di, b: idx, color: light ? "42,132,108" : "172,224,207", seed: (i * 0.11 + 0.6) % 1, bend: 0.08 });
+      links.push({ a: di, b: idx, color: color.member, seed: (i * 0.11 + 0.6) % 1, bend: 0.08 });
     }
 
     const bots = d.runtime && d.runtime.wired ? d.runtime.bots : [];
@@ -102,8 +110,8 @@ export function mountField(scope: HTMLElement, d: Data): void {
       const x = bots[i]!;
       const a = 0.75 + (i / Math.max(1, bn)) * TAU;
       const idx = nodes.length;
-      nodes.push({ x: cx + Math.cos(a) * span * 0.36, y: cy + Math.sin(a) * span * 0.30, r: 3.0, color: light ? "52,122,152" : "172,214,232", label: x.project, kind: "bot" });
-      links.push({ a: projectPos.get(x.project) ?? 0, b: idx, color: light ? "52,122,152" : "172,214,232", seed: (i * 0.19 + 0.4) % 1, bend: 0.12 });
+      nodes.push({ x: cx + Math.cos(a) * span * 0.36, y: cy + Math.sin(a) * span * 0.30, r: 3.0, color: color.bot, label: x.project, kind: "bot" });
+      links.push({ a: projectPos.get(x.project) ?? 0, b: idx, color: color.bot, seed: (i * 0.19 + 0.4) % 1, bend: 0.12 });
     }
   };
 
@@ -117,14 +125,6 @@ export function mountField(scope: HTMLElement, d: Data): void {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
     const core = nodes[0]!;
-    const halo = ctx.createRadialGradient(core.x, core.y, 0, core.x, core.y, 92);
-    halo.addColorStop(0, light ? "rgba(168,130,50,0.05)" : "rgba(230,207,152,0.18)");
-    halo.addColorStop(1, light ? "rgba(168,130,50,0)" : "rgba(230,207,152,0)");
-    ctx.fillStyle = halo;
-    ctx.beginPath();
-    ctx.arc(core.x, core.y, 92, 0, TAU);
-    ctx.fill();
-
     // 同心轨道：只是尺度参照，不表示任何层级或流向。
     ctx.save();
     ctx.setLineDash([2, 8]);
@@ -155,7 +155,7 @@ export function mountField(scope: HTMLElement, d: Data): void {
       if (!a || !b) continue;
       const mx = (a.x + b.x) / 2 + (b.y - a.y) * l.bend;
       const my = (a.y + b.y) / 2 - (b.x - a.x) * l.bend;
-      ctx.strokeStyle = "rgba(" + l.color + ",0.13)";
+      ctx.strokeStyle = "rgba(" + l.color + ",0.4)";
       ctx.lineWidth = 0.8;
       ctx.beginPath();
       ctx.moveTo(a.x, a.y);
@@ -174,13 +174,6 @@ export function mountField(scope: HTMLElement, d: Data): void {
     }
 
     for (const n of nodes) {
-      const glow = ctx.createRadialGradient(n.x, n.y, 0, n.x, n.y, n.r * 5);
-      glow.addColorStop(0, "rgba(" + n.color + "," + (light ? (n.kind === "core" ? 0.16 : 0.13) : 0.55) + ")");
-      glow.addColorStop(1, "rgba(" + n.color + ",0)");
-      ctx.fillStyle = glow;
-      ctx.beginPath();
-      ctx.arc(n.x, n.y, n.r * 5, 0, TAU);
-      ctx.fill();
       ctx.fillStyle = "rgba(" + n.color + ",0.95)";
       ctx.beginPath();
       ctx.arc(n.x, n.y, n.r, 0, TAU);

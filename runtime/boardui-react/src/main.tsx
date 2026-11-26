@@ -1,220 +1,194 @@
-// ANC 新前端 —— React 19 + AntD 6。
-//
-// 迁移方式：旧界面留在 /，新界面在 /next 一页一页搬。这里现在是两页：
-// 总览（读 + 指路）与审计（表格）。契约一个字节没改，全走现有 /api/*。
-//
-// 与手搓版的差别不是"更好看"，是：状态由框架管（不整页重建）、
-// 表格/分页/排序/空态由组件给（不手写、也就不会漏）。
-
-import { StrictMode, useEffect, useMemo, useState } from "react";
+// /next 的总览与审计和完整看板共用 /api/*，静态资源随 Go 二进制分发。
+import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import {
-  ConfigProvider, Layout, Menu, Card, Statistic, Row, Col, List, Tag,
-  Table, Input, Alert, Button, Space, Typography, Empty,
-} from "antd";
+import { Alert, Button, ConfigProvider, Input, Menu, Statistic, Table, Tag, theme } from "antd";
 import zhCN from "antd/locale/zh_CN";
 import type { ColumnsType } from "antd/es/table";
+import "./board.css";
 
-type Member = { name: string; display_name: string; role: string; disabled: boolean; domains: string[] };
+type Member = { disabled: boolean; domains: string[] };
 type Domain = { slug: string; name: string; what: string };
-type Project = { slug: string; name: string; domain: string };
-type Agent = { slug: string; domain: string };
-type Board = { company: { name: string }; members: Member[]; domains: Domain[]; projects: Project[]; agents: Agent[] };
-type Pending = { id: string; title: string; who: string; to: string; enqueued: string };
+type Board = { company: { name: string }; members: Member[]; domains: Domain[]; projects: { domain: string }[]; agents: { domain: string }[] };
+type Pending = { id: string; title: string; who: string; to: string };
 type Approvals = { wired: boolean; count: number; pending: Pending[]; why?: string };
-// 注意：/api/timeline 的 `entries` 是**条数**（number），不是数组；数组在 `cases`。
-// 这是照着真实 payload 改的 —— 契约在前，我的类型在后。
-type Case = { key: string; title: string; band: string; last_at: string; status?: string };
-type Timeline = { wired: boolean; entries: number; total: number; cases: Case[] };
+type Timeline = { wired: boolean; total: number; cases: { key: string; title: string; last_at: string }[] };
+type Runtime = { wired: boolean; gateway: string; bots: { state: string }[] };
 type AuditRow = { id: string; at: string; actor: string; action: string; object: string; result: string; why?: string; src?: string };
-type Audit = { wired: boolean; total: number; records: AuditRow[]; note?: string };
+type Audit = { wired: boolean; total: number; records: AuditRow[] };
+type Read<T> = { data?: T; error?: string };
+type OverviewData = { board: Read<Board>; approvals: Read<Approvals>; timeline: Read<Timeline>; runtime: Read<Runtime> };
 
-const RESULT_COLOR: Record<string, string> = { ok: "green", denied: "volcano", failed: "red" };
-const RESULT_WORD: Record<string, string> = { ok: "通过", denied: "被拒", failed: "失败" };
-
-async function get<T>(url: string): Promise<{ data: T | null; err: string }> {
+async function read<T>(url: string): Promise<Read<T>> {
   try {
-    const r = await fetch(url);
-    const b = await r.json();
-    if (r.status >= 400) return { data: null, err: (b && (b.error || b.why)) || `HTTP ${r.status}` };
-    return { data: b as T, err: "" };
+    const response = await fetch(url);
+    const data = await response.json();
+    if (!response.ok || data.error) return { error: data.error || data.why || `HTTP ${response.status}` };
+    return { data };
   } catch (e) {
-    return { data: null, err: "连不上看板服务：" + String(e) };
+    return { error: "无法读取看板服务：" + String(e) };
   }
 }
 
-// 一句话结论的优先级只看一件事：**要不要你动手**。
-// 红 bot 降级为附注 —— 它是运维的事，不是老板的事（这条是用户点的）。
-function verdict(b: Board | null, ap: Approvals | null): { text: string; lead: string; tone: "ok" | "warn" | "bad" } {
-  if (!b) return { text: "读不到组织事实", lead: "投影没回来 —— 先看服务在不在。", tone: "bad" };
-  if (ap && ap.wired && ap.count > 0) {
-    return { text: `有 ${ap.count} 件事等你点头`, lead: "点头只留痕，不改真相源；该不该批仍然由你判断。", tone: "warn" };
-  }
-  return { text: "眼下没有要你动手的事", lead: "该办的都办完了。", tone: "ok" };
+function useRead<T>(request: () => Promise<T>) {
+  const [data, setData] = useState<T>();
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    let active = true;
+    request().then(value => { if (active) setData(value); });
+    return () => { active = false; };
+  }, [request, attempt]);
+  return { data, retry: () => setAttempt(n => n + 1) };
 }
 
-function Overview({ go }: { go: (k: string) => void }) {
-  const [b, setB] = useState<Board | null>(null);
-  const [ap, setAp] = useState<Approvals | null>(null);
-  const [tl, setTl] = useState<Timeline | null>(null);
-  const [err, setErr] = useState("");
-
-  const load = () => {
-    setErr("");
-    Promise.all([get<Board>("/api/board"), get<Approvals>("/api/approvals"), get<Timeline>("/api/timeline?limit=50")])
-      .then(([board, approvals, timeline]) => {
-        if (board.err) { setErr(board.err); return; }
-        setB(board.data); setAp(approvals.data); setTl(timeline.data);
-      });
-  };
-  useEffect(load, []);
-
-  const v = verdict(b, ap);
-  const cells = useMemo(() => {
-    if (!b) return [];
-    return b.domains.map((d) => {
-      const people = b.members.filter((m) => !m.disabled && (m.domains ?? []).includes(d.slug)).length;
-      const projs = b.projects.filter((p) => p.domain === d.slug).length;
-      const ags = b.agents.filter((a) => a.domain === d.slug).length;
-      return { ...d, people, projs, ags, empty: people + projs + ags === 0 };
-    });
-  }, [b]);
-
-  if (err) {
-    return <Alert type="error" showIcon message="读不到投影" description={err}
-      action={<Button size="small" onClick={load}>重试</Button>} />;
-  }
-
-  return (
-    <Space direction="vertical" size="middle" style={{ width: "100%" }}>
-      <Card>
-        <Typography.Title level={3} style={{ margin: 0, color: v.tone === "warn" ? "#b7791f" : v.tone === "bad" ? "#c03027" : undefined }}>
-          {v.text}
-        </Typography.Title>
-        <Typography.Paragraph type="secondary" style={{ margin: "6px 0 0" }}>{v.lead}</Typography.Paragraph>
-        <Row gutter={16} style={{ marginTop: 16 }}>
-          <Col span={6}><Statistic title="等你点头" value={ap?.count ?? 0} /></Col>
-          <Col span={6}><Statistic title="业务模块" value={b?.domains.length ?? 0} /></Col>
-          <Col span={6}><Statistic title="在办项目" value={b?.projects.length ?? 0} /></Col>
-          <Col span={6}><Statistic title="成员" value={b?.members.filter((m) => !m.disabled).length ?? 0} /></Col>
-        </Row>
-      </Card>
-
-      <Card title="业务模块" extra={<Typography.Text type="secondary">点一格进项目列表</Typography.Text>}>
-        <Row gutter={[12, 12]}>
-          {cells.map((c) => (
-            <Col key={c.slug} xs={24} sm={12} md={8} lg={6}>
-              <Card size="small" hoverable style={c.empty ? { borderStyle: "dashed", opacity: 0.8 } : undefined}
-                onClick={() => { location.href = "/#/projects?domain=" + encodeURIComponent(c.slug); }}>
-                <Typography.Text strong>{c.name || c.slug}</Typography.Text>
-                <div style={{ marginTop: 6 }}>
-                  {c.people} 人 · {c.projs} 项目 · {c.ags} agent
-                </div>
-                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                  {c.empty ? "有人认领，但还没有资料" : c.what || "—"}
-                </Typography.Text>
-              </Card>
-            </Col>
-          ))}
-        </Row>
-      </Card>
-
-      <Row gutter={16}>
-        <Col span={12}>
-          <Card title="要我做" extra={<Button type="link" onClick={() => go("approvals")}>去待批</Button>}>
-            {ap && ap.wired && ap.pending.length > 0 ? (
-              <List size="small" dataSource={ap.pending.slice(0, 5)}
-                renderItem={(p) => (
-                  <List.Item extra={<Tag color="volcano">等你签</Tag>}>
-                    <List.Item.Meta title={p.title || p.id} description={`${p.who} · ${(p.to || "").trim() || "没写该谁批"}`} />
-                  </List.Item>
-                )} />
-            ) : <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="没有等你签的字" />}
-          </Card>
-        </Col>
-        <Col span={12}>
-          <Card title="最近发生" extra={<Typography.Text type="secondary">共 {tl?.total ?? 0} 条</Typography.Text>}>
-            <List size="small" dataSource={(tl?.cases ?? []).slice(-5).reverse()}
-              renderItem={(c) => (
-                <List.Item extra={<Typography.Text type="secondary" style={{ fontSize: 12 }}>{String(c.last_at || "").replace("T", " ").slice(5, 16)}</Typography.Text>}>
-                  {c.title || c.key}
-                </List.Item>
-              )} />
-          </Card>
-        </Col>
-      </Row>
-    </Space>
-  );
+async function readOverview(): Promise<OverviewData> {
+  const [board, approvals, timeline, runtime] = await Promise.all([
+    read<Board>("/api/board"), read<Approvals>("/api/approvals"),
+    read<Timeline>("/api/timeline?limit=50"), read<Runtime>("/api/runtime"),
+  ]);
+  return { board, approvals, timeline, runtime };
 }
+const readAudit = () => read<Audit>("/api/audit?limit=500");
+
+function message(error: string, retry: () => void) {
+  return <Alert type="error" showIcon title={error} action={<Button size="small" onClick={retry}>重试</Button>} />;
+}
+
+function Arrow() { return <span className="next-arrow" aria-hidden="true">↗</span>; }
+
+function Overview() {
+  const { data, retry } = useRead(readOverview);
+  const b = data?.board.data, ap = data?.approvals.data, tl = data?.timeline.data, rt = data?.runtime.data;
+  const failures = rt?.bots?.filter(bot => bot.state === "fail").length ?? 0;
+  const showSignal = Boolean(rt?.wired && (rt.gateway === "down" || failures > 0));
+  const runtimeTitle = !data ? "正在读取运行状态" : data.runtime.error ? "运行状态暂不可读" : !rt?.wired ? "运行状态未接入" :
+    rt.gateway === "down" ? "网关离线" : rt.gateway === "up" ? "网关在线" : "网关状态未知";
+  const runtimeDetail = rt?.wired ? (failures ? `${failures} 个机器人运行异常` : `已观测 ${rt.bots?.length ?? 0} 个机器人`) : null;
+  const stats = [
+    ["待批事项", ap?.wired ? ap.count : "—", "/#/approvals"],
+    ["业务模块", b?.domains?.length ?? "—", "/#/org?tab=domains"],
+    ["项目", b?.projects?.length ?? "—", "/#/projects"],
+    ["在册成员", b?.members?.filter(m => !m.disabled).length ?? "—", "/#/org?tab=members"],
+  ] as const;
+  return <div className="next-overview">
+    <header className="next-pagehead"><h1>组织总览</h1><span>{b?.company.name}</span></header>
+    {data?.board.error && message(data.board.error, retry)}
+    <section className="next-hero" aria-label="运行与连接" data-fault={showSignal}>
+      <img className="next-hero-art" src="/board-scene.jpg" alt="" fetchPriority="high" />
+      <div className="next-hero-content">
+        <div className="next-hero-label"><i data-fault={showSignal} />运行与连接</div>
+        <h2>{runtimeTitle}</h2>
+        <p>{data?.runtime.error || runtimeDetail}</p>
+        <a href="/#/system?tab=runtime">查看运行矩阵 <span aria-hidden="true">→</span></a>
+      </div>
+    </section>
+    <div className="next-stats">
+      {stats.map(([title, value, href]) => <a key={title} href={href}><Statistic title={title} value={value} /><Arrow /></a>)}
+    </div>
+    <section className="next-section">
+      <div className="next-section-head"><h3>业务模块</h3><a href="/#/org?tab=domains">查看业务域 <Arrow /></a></div>
+      <div className="next-domains">
+        {b?.domains?.map(domain => {
+          const people = b.members.filter(m => !m.disabled && m.domains?.includes(domain.slug)).length;
+          const projects = b.projects.filter(p => p.domain === domain.slug).length;
+          const agents = b.agents.filter(a => a.domain === domain.slug).length;
+          return <a className="next-domain" key={domain.slug} href={"/#/projects?domain=" + encodeURIComponent(domain.slug)}>
+            <div><strong>{domain.name || domain.slug}</strong><p>{domain.what}</p></div>
+            <span className="next-domain-facts">{people} 人 <b>·</b> {projects} 项目 <b>·</b> {agents} Agent</span><Arrow />
+          </a>;
+        })}
+        {!b?.domains?.length && <p className="next-empty">{!data ? "正在读取业务模块" : b ? "暂无业务模块" : "业务模块暂不可读"}</p>}
+      </div>
+    </section>
+    <div className="next-panes">
+      <section className="next-section">
+        <div className="next-section-head"><h3>待批队列</h3><a href="/#/approvals">查看待批 <Arrow /></a></div>
+        {data?.approvals.error ? message(data.approvals.error, retry) : ap?.wired && ap.pending?.length ?
+          <ul className="next-ledger">{ap.pending.slice(0, 5).map(p => <li key={p.id}>
+            <a href="/#/approvals">{p.title || p.id}<small>{[p.who, p.to].filter(Boolean).join(" → ")}</small></a>
+          </li>)}</ul> :
+          <p className="next-empty">{!data ? "正在读取队列" : ap?.wired ? "暂无待批事项" : ap?.why || "待批队列未接入"}</p>}
+      </section>
+      <section className="next-section">
+        <div className="next-section-head"><h3>最近发生</h3><a href="/#/records?tab=timeline">时间线{tl?.wired ? ` · ${tl.total} 条` : ""} <Arrow /></a></div>
+        {data?.timeline.error ? message(data.timeline.error, retry) : tl?.wired && tl.cases?.length ?
+          <ul className="next-ledger">{tl.cases.slice(-5).reverse().map(c => <li key={c.key}>
+            <a href="/#/records?tab=timeline">{c.title || c.key}<small>{c.last_at?.replace("T", " ").slice(5, 16)}</small></a>
+          </li>)}</ul> :
+          <p className="next-empty">{!data ? "正在读取活动" : tl?.wired ? "暂无活动记录" : "时间线未接入"}</p>}
+      </section>
+    </div>
+  </div>;
+}
+
+const resultLabels: Record<string, string> = { ok: "通过", denied: "被拒", failed: "失败" };
+const columns: ColumnsType<AuditRow> = [
+  { title: "时间", dataIndex: "at", width: 157, sorter: (a, b) => a.at.localeCompare(b.at),
+    render: (at: string) => <time>{at.replace("T", " ").slice(0, 16)}</time> },
+  { title: "谁", dataIndex: "actor", width: 104 },
+  { title: "做了什么", dataIndex: "action", width: 115, filters: [{ text: "read", value: "read" }, { text: "invoke", value: "invoke" }], onFilter: (v, r) => r.action === v },
+  { title: "对谁", dataIndex: "object", ellipsis: true },
+  { title: "结果", dataIndex: "result", width: 82, render: (v: string) => <Tag className="next-result" data-result={v}>{resultLabels[v] ?? v}</Tag> },
+  { title: "为什么", dataIndex: "why", ellipsis: true },
+  { title: "来源", dataIndex: "src", width: 180, ellipsis: true, render: (v?: string) => v ? <code>{v}</code> : "—" },
+];
 
 function AuditPage() {
-  const [data, setData] = useState<Audit | null>(null);
-  const [err, setErr] = useState("");
+  const { data: result, retry } = useRead(readAudit);
   const [q, setQ] = useState("");
+  const data = result?.data;
+  const search = q.trim().toLowerCase();
+  const rows = (data?.records ?? []).filter(r => [r.actor, r.action, r.object, r.result, r.why].join(" ").toLowerCase().includes(search));
+  return <section className="next-audit">
+    <header className="next-pagehead"><h1>审计流水</h1></header>
+    {result?.error ? message(result.error, retry) : <>
+      <div className="next-audit-tools">
+        <span className="next-total">{data?.wired ? <><strong>{data.total}</strong> 条记录</> : data ? "审计未接入" : "正在读取记录"}</span>
+        <Input.Search aria-label="搜索审计记录" allowClear placeholder="搜索人员、动作、对象或原因" onChange={e => setQ(e.target.value)} />
+      </div>
+      <Table<AuditRow> size="middle" rowKey={r => r.src || r.id} columns={columns} dataSource={rows}
+        loading={!result} locale={{emptyText: search ? "没有匹配的审计记录" : data?.wired ? "暂无审计记录" : "审计数据暂不可读"}}
+        pagination={{ defaultPageSize: 50, showSizeChanger: true, showTotal: t => `共 ${t} 条` }} scroll={{x: 1000}} />
+    </>}
+  </section>;
+}
 
-  const load = () => {
-    setErr("");
-    get<Audit>("/api/audit?limit=500").then(({ data, err }) => {
-      if (err) { setErr(err); return; }
-      setData(data);
-    });
-  };
-  useEffect(load, []);
-
-  const rows = useMemo(() => {
-    const list = data?.records ?? [];
-    const k = q.trim().toLowerCase();
-    if (!k) return list;
-    return list.filter((r) => [r.actor, r.action, r.object, r.result, r.why].join(" ").toLowerCase().includes(k));
-  }, [data, q]);
-
-  const columns: ColumnsType<AuditRow> = [
-    { title: "时间", dataIndex: "at", width: 150, sorter: (a, b) => (a.at < b.at ? -1 : 1),
-      render: (v: string) => <span style={{ fontVariantNumeric: "tabular-nums" }}>{v.replace("T", " ").slice(0, 16)}</span> },
-    { title: "谁", dataIndex: "actor", width: 110 },
-    { title: "做了什么", dataIndex: "action", width: 110,
-      filters: [{ text: "read", value: "read" }, { text: "invoke", value: "invoke" }], onFilter: (v, r) => r.action === v },
-    { title: "对谁", dataIndex: "object", ellipsis: true },
-    { title: "结果", dataIndex: "result", width: 90, render: (v: string) => <Tag color={RESULT_COLOR[v] ?? "default"}>{RESULT_WORD[v] ?? v}</Tag> },
-    { title: "为什么", dataIndex: "why", ellipsis: true },
-    { title: "来源", dataIndex: "src", width: 200, ellipsis: true, render: (v?: string) => (v ? <code>{v}</code> : "—") },
-  ];
-
-  if (err) return <Alert type="error" showIcon message="读不到审计" description={err} action={<Button size="small" onClick={load}>重试</Button>} />;
-
-  return (
-    <Space direction="vertical" size="middle" style={{ width: "100%" }}>
-      <Space wrap>
-        <Typography.Text strong>共 {data?.total ?? 0} 条</Typography.Text>
-        <Input.Search allowClear placeholder="搜：人 / 动作 / 对象 / 原因" style={{ width: 320 }} onChange={(e) => setQ(e.target.value)} />
-        <Typography.Text type="secondary">点列头排序；来源列是 文件:行号</Typography.Text>
-      </Space>
-      <Table<AuditRow> size="middle" rowKey={(r) => r.src ?? r.id} columns={columns} dataSource={rows}
-        pagination={{ pageSize: 50, showSizeChanger: true, showTotal: (t) => `共 ${t} 条` }} scroll={{ x: 1100 }} />
-    </Space>
-  );
+function initialDark() {
+  try { return localStorage.getItem("anc.theme") === "dark"; } catch { return false; }
 }
 
 function App() {
   const [page, setPage] = useState("overview");
-  return (
-    <Layout style={{ minHeight: "100vh", background: "#f5f7fa" }}>
-      <Layout.Sider theme="light" width={200}>
-        <div style={{ padding: 16, fontWeight: 700, letterSpacing: 1 }}>ANC</div>
-        <Menu mode="inline" selectedKeys={[page]} onClick={(e) => setPage(e.key)}
-          items={[{ key: "overview", label: "总览" }, { key: "audit", label: "审计" }]} />
-      </Layout.Sider>
-      <Layout.Content style={{ padding: 20 }}>
-        {page === "overview" ? <Overview go={setPage} /> : <AuditPage />}
-      </Layout.Content>
-    </Layout>
-  );
+  const [dark, setDark] = useState(initialDark);
+  useEffect(() => { document.documentElement.dataset.theme = dark ? "dark" : "light"; }, [dark]);
+  function toggleTheme() {
+    const next = !dark;
+    setDark(next);
+    try { localStorage.setItem("anc.theme", next ? "dark" : "light"); } catch { /* 受限存储仍可切换当前页 */ }
+  }
+  return <ConfigProvider locale={zhCN} theme={{
+    algorithm: dark ? theme.darkAlgorithm : theme.defaultAlgorithm,
+    token: { colorPrimary:dark?"#f39664":"#a8441e", colorText:dark?"#eeeae2":"#242623", colorTextSecondary:dark?"#bdbab0":"#68675e",
+      colorBgContainer:dark?"#282a27":"#fcfbf8", colorBorderSecondary:dark?"#484940":"#d9d6cc",
+      borderRadius:4, fontFamily:'"Helvetica Neue","PingFang SC","Microsoft YaHei",sans-serif' },
+    components: { Menu:{ darkItemBg:"transparent", darkItemColor:"#c7c7be", darkItemSelectedBg:"#393b35", darkItemSelectedColor:"#fff5e9" } }
+  }}>
+    <div className="next-shell">
+      <aside className="next-sidebar">
+        <a className="next-brand" href="/next" aria-label="ANC 实验看板首页"><i aria-hidden="true" />ANC</a>
+        <nav aria-label="实验看板导航"><Menu theme="dark" mode="inline" selectedKeys={[page]} onClick={e => setPage(e.key)}
+          items={[{key:"overview",label:"总览"}, {key:"audit",label:"审计"}]} /></nav>
+        <a className="next-full" href="/">完整看板 <Arrow /></a>
+      </aside>
+      <main className="next-main">
+        <div className="next-bar"><span>ANC <b>/</b> 实验看板</span>
+          <button type="button" aria-label={dark?"切换到浅色":"切换到深色"} onClick={toggleTheme}>
+            {dark?"浅色外观":"深色外观"}
+          </button>
+        </div>
+        <div className="next-content">{page==="overview" ? <Overview /> : <AuditPage />}</div>
+      </main>
+    </div>
+  </ConfigProvider>;
 }
 
-createRoot(document.getElementById("root")!).render(
-  <StrictMode>
-    <ConfigProvider locale={zhCN} theme={{ token: { colorPrimary: "#3b5bdb", borderRadius: 8 } }}>
-      <App />
-    </ConfigProvider>
-  </StrictMode>,
-);
+createRoot(document.getElementById("root")!).render(<StrictMode><App /></StrictMode>);
