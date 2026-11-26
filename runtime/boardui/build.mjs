@@ -37,7 +37,10 @@ console.log(`已生成 ${path.relative(here, outfile)}`);
 const cssEntry = path.join(here, "src", "styles", "index.css");
 const cssOut = path.resolve(here, "..", "internal", "board", "ui", "app.css");
 const cssSource = fs.readFileSync(cssEntry, "utf8");
-const css = cssSource.replace(/@import\s+"([^"]+)";/g, (_all, rel) =>
-  fs.readFileSync(path.resolve(path.dirname(cssEntry), rel), "utf8").trimEnd() + "\n");
+const localImport = /^@import\s+["']([^"']+)["'](?:\s+layer\(([\w.-]+)\))?;/gm;
+const css = cssSource.replace(localImport, (_statement, rel, layer) => {
+  const rules = fs.readFileSync(path.resolve(path.dirname(cssEntry), rel), "utf8").trimEnd();
+  return layer ? `@layer ${layer} {\n${rules}\n}\n` : rules + "\n";
+});
 fs.writeFileSync(cssOut, css.trimEnd() + "\n", "utf8");
 console.log(`已生成 ${path.relative(here, cssOut)}`);

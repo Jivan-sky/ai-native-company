@@ -98,7 +98,10 @@ export function renderData(d: Data): Kid[] {
     return [banner("bad", "读不到数据源", [el("span", {}, d.dsErr || "服务没回 anc.datasources/v1")])];
   }
   if (!v.wired) {
-    return [banner("warn", "数据源目录没接上", [el("span", {}, v.why ?? "")])];
+    const missing = /no such file|cannot find the (?:path|file)/i.test(v.why ?? "");
+    const reason = missing ? "尚未找到数据源目录。配置数据源后刷新即可查看。"
+      : "请核对数据源目录及其读取权限，然后刷新。";
+    return [banner("warn", "数据源目录未接入", [el("span", {}, reason)])];
   }
   const out: Kid[] = [];
   const active = d.cat?.datasource ?? d.fileSnap?.datasource ?? "";
