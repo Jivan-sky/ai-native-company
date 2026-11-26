@@ -53,6 +53,44 @@ func TestBoardServesGuardianArtwork(t *testing.T) {
 	}
 }
 
+func TestGuardianArtworkHasHighDensityTransparentEdges(t *testing.T) {
+	rec := get(t, newHandler(t, "domains"), "/anc-guardian.png")
+	art, err := png.Decode(rec.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	bounds := art.Bounds()
+	// The launcher can show the painting at 128 CSS pixels on a 3x display.
+	if bounds.Dx() < 128*3 {
+		t.Errorf("guardian width = %d px, want enough detail for a 3x display", bounds.Dx())
+	}
+	for y := bounds.Min.Y; y < bounds.Max.Y; y++ {
+		var previousAlpha uint32
+		for x := bounds.Min.X; x < bounds.Max.X; x++ {
+			_, _, _, alpha := art.At(x, y).RGBA()
+			if (previousAlpha == 0 && alpha > 0 && alpha < 0xffff) ||
+				(alpha == 0 && previousAlpha > 0 && previousAlpha < 0xffff) {
+				return
+			}
+			previousAlpha = alpha
+		}
+	}
+	t.Fatal("guardian silhouette has no translucent edge pixels")
+}
+
+func TestBoardServesGuardianBlinkOverlay(t *testing.T) {
+	rec := get(t, newHandler(t, "domains"), "/anc-guardian-blink.webp")
+	if rec.Code != http.StatusOK {
+		t.Fatalf("blink overlay: HTTP %d", rec.Code)
+	}
+	if mime := http.DetectContentType(rec.Body.Bytes()); mime != "image/webp" {
+		t.Fatalf("blink overlay decoded signature is %q", mime)
+	}
+	if mime := rec.Header().Get("Content-Type"); mime != "image/webp" {
+		t.Fatalf("blink overlay HTTP Content-Type is %q", mime)
+	}
+}
+
 // /api/board 出的必须是**完整可吃**的投影：schema 在、项目在、副本落点在。
 func TestServerServesBoardJSON(t *testing.T) {
 	rec := get(t, newHandler(t, "domains"), "/api/board")
