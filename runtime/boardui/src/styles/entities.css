@@ -80,3 +80,25 @@
   .subtab { padding: 8px 12px; }
   .subtab small { display: none; }
 }
+
+/* Chapter navigation: one baseline ties the summaries to the selected tab. */
+.subtabs { gap: 5px; margin-bottom: 22px; border-bottom: 1px solid var(--line-2); }
+.subtab { position: relative; row-gap: 4px; padding: 10px 14px 12px; border-bottom-width: 2px; border-radius: 5px 5px 0 0; }
+.subtab.active { background: linear-gradient(to top, var(--accent-soft), transparent 90%); }
+.subtab.active b { color: var(--accent); }
+.subtab small { font-size: 12px; line-height: 1.45; }
+.selected-member { margin-top: 13px; }
+.entity-card { padding: clamp(16px, 1.45vw, 22px); gap: 13px; border: 1px solid var(--line); border-radius: 9px; box-shadow: 0 2px 5px #202a1e09; }
+.entity-card:hover { background: var(--panel); border-color: var(--line-3); box-shadow: 0 3px 12px #202a1e13; }
+.avatar { width: 41px; height: 41px; border-radius: 10px; background: var(--hover); color: var(--green); border-color: color-mix(in srgb, var(--green) 22%, var(--line)); }
+.selected-member .entity-card { background: linear-gradient(112deg, var(--panel) 45%, var(--hover)); border-inline-start: 3px solid var(--green); }
+.ec-head { gap: 12px; }
+.ec-state { margin-left: auto; color: var(--green); border-color: color-mix(in srgb,var(--green) 24%, var(--line)); }
+.ec-state.off { color: var(--muted); }
+.ec-tag { border-radius: 4px; }
+.ec-foot { padding-top: 12px; gap: 6px 12px; }
+.ec-foot b { font-family: var(--mono); font-size: 12px; }
+@media (max-width: 640px) {
+  .subtab { padding-inline: 11px; }
+  .entity-card { padding: 15px; gap: 10px; }
+}

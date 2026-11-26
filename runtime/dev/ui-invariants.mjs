@@ -49,6 +49,20 @@ for (const id of PAGES) {
   ok("无本机路径：" + id, leaks.length === 0, leaks.join(" , "));
 }
 
+// 页内目录只改变阅读位置，保持当前路由并将键盘焦点移到真正的标题。
+await page.goto(BASE + "/#/team");
+await page.waitForSelector(".page-outline");
+await page.evaluate(() => { document.querySelector(".page-outline").open = true; });
+const outlineTarget = await page.evaluate(() => document.querySelector(".outline-links button:last-child")?.textContent);
+await page.click(".outline-links button:last-child");
+ok("目录跳到可聚焦的本页标题", await page.evaluate((title) =>
+  location.hash === "#/team" && document.activeElement?.tagName === "H2" &&
+  document.activeElement.firstChild?.textContent === title, outlineTarget));
+await page.click('.side-nav a[href="#/org"]');
+await page.waitForSelector(".page-org .sec");
+ok("从长页跳到新页面时标题可见", await page.evaluate(() =>
+  document.querySelector(".page-org h1").getBoundingClientRect().top >= 0));
+
 // ③ 侧栏拖出来的宽度，点任意页之后仍然在（曾经点一下就弹回）
 await page.goto(BASE + "/?t=" + Date.now() + "#/overview");
 await page.waitForTimeout(1200);

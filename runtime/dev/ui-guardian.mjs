@@ -76,6 +76,24 @@ try {
   await touch("touchEnd",[]);
   check(await page.evaluate((x) => !document.querySelector(".chat-panel.open") && document.querySelector("#anc-chat").getBoundingClientRect().left < x-45,thumb.x), "手机单指拖动不应打开聊天");
 
+  // 减少动作时保留完整画稿；正常情况下眼睑独立闭合，整只狗的位置固定。
+  check(await page.evaluate(() => document.querySelector("#anc-chat .guardian-sprite").getAnimations({subtree:true}).length === 0 &&
+    getComputedStyle(document.querySelector("#anc-chat img")).clipPath === "none"), "静态模式应保留完整刀盾狗");
+  await page.cdp("Emulation.setEmulatedMedia",{features:[{name:"prefers-reduced-motion",value:"no-preference"}]});
+  check(await page.evaluate(() => {
+    const character = document.querySelector("#anc-chat .guardian-sprite");
+    const eye = character.querySelector(".guardian-eye");
+    const blink = eye.getAnimations()[0];
+    if (!blink) return false;
+    const duration = Number(blink.effect.getTiming().duration);
+    const position = character.getBoundingClientRect().top;
+    blink.pause();
+    blink.currentTime = 0;
+    const open = getComputedStyle(eye).transform;
+    blink.currentTime = duration * .455;
+    return getComputedStyle(eye).transform !== open && character.getBoundingClientRect().top === position;
+  }), "眨眼帧应改变眼睑，同时守住角色的落点");
+
 } finally {
   await task.finish({keep:[]});
 }

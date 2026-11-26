@@ -1,5 +1,6 @@
 import type { Kid } from "../core/types";
 import { el } from "../core/dom";
+import { icon } from "../core/icons";
 import { reload } from "../core/refresh";
 
 // 三种「没有内容」的状态，共用一套骨架：
@@ -21,8 +22,10 @@ const WORD: Record<StateKind, string> = {
 
 export function stateBlock(kind: StateKind, title: Kid | string, next: Kid | string): HTMLElement {
   return el("div", { class: "state state-" + kind },
-    el("span", { class: "state-word" }, WORD[kind]),
+    el("span", { class: "state-symbol", "aria-hidden": "true" },
+      icon(kind === "empty" ? "box" : kind === "unknown" ? "alert" : "shield", 22)),
     el("div", { class: "state-body" },
+      el("span", { class: "state-word" }, WORD[kind]),
       el("div", { class: "state-title" }, title),
       el("div", { class: "state-next" }, next)));
 }
