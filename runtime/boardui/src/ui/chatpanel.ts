@@ -6,9 +6,12 @@ import { el } from "../core/dom";
 // 所以面板里能看见的不只是回答，还有：调了哪个工具、花了多少、为什么被拒。
 
 const guardianName = "我的刀盾";
-const portrait = () => el("img", {
-  class: "guardian-portrait", src: "/anc-guardian.png", alt: "", draggable: "false",
-});
+// 同一张透明画稿分三层，在手腕处转动刀和盾。减少动态效果时直接显示整张原画。
+const portrait = () => el("span", { class: "guardian-sprite", "aria-hidden": "true" },
+  el("img", { class: "guardian-portrait", src: "/anc-guardian.png", alt: "", draggable: "false" }),
+  el("span", { class: "guardian-shield" }),
+  el("span", { class: "guardian-body" },
+    el("span", { class: "guardian-eye far" }), el("span", { class: "guardian-eye near" })));
 
 let panelOpen = false;
 let token = "";

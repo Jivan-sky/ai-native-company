@@ -1,0 +1,159 @@
+/* 连接诊断。线束表示配置关系，端点的文字和形状表示探针状态。 */
+.diag-tabs { display: flex; gap: clamp(4px, 1.4vw, 22px); margin: 0 0 18px; border-bottom-color: var(--line-2); }
+.diag-tabs .subtab {
+  display: inline-flex; align-items: center; gap: 7px; min-height: 39px; padding: 4px 6px 8px;
+  border-bottom-width: 2px; border-radius: 0; background: transparent;
+}
+.diag-tabs .subtab svg { fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.diag-tabs .subtab:hover { color: var(--accent); }
+.diag-tabs .subtab.active svg { color: var(--accent); }
+
+.diag-stage {
+  --glass: #202d28; --face: #e9ebdf; --engrave: #b5c1b4; --wire: #718377;
+  --reading: #b6c0b8; --ink-edge: #45534a;
+  position: relative; isolation: isolate; display: grid; grid-template-columns: minmax(220px, .9fr) minmax(0, 1.2fr);
+  gap: clamp(20px, 4vw, 72px); align-items: center; overflow: hidden;
+  padding: clamp(23px, 2.55vw, 42px) clamp(19px, 3.2vw, 52px); color: var(--face);
+  background: linear-gradient(110deg, #19241e, var(--glass) 56%, #29352d);
+  border: 1px solid #37463c; border-radius: var(--radius);
+}
+.diag-stage[data-gateway="down"] { --reading: #f3ac79; }
+.diag-stage[data-gateway="up"] { --reading: #a6d5ac; }
+.diag-stage::before {
+  position: absolute; z-index: -1; inset: 0; content: "";
+  background-image: radial-gradient(#7c908047 .65px, transparent .9px);
+  background-size: 10px 10px; mask-image: linear-gradient(90deg, transparent 25%, black 73%);
+}
+.diag-kicker, .diag-map figcaption { color: var(--engrave); font: 540 12px/1.5 var(--ui); }
+.diag-kicker { display: flex; align-items: center; gap: 9px; }
+.diag-kicker i {
+  display: block; width: 7px; height: 7px; transform: rotate(45deg);
+  border: 1px solid var(--reading); background: var(--reading);
+}
+.diag-stage[data-gateway="up"] .diag-kicker i { border-radius: 50%; }
+.diag-stage[data-gateway="unknown"] .diag-kicker i { background: transparent; }
+.diag-stage .diag-gateway-name {
+  margin: 7px 0 20px; color: var(--face); font: 680 clamp(29px, 2.8vw, 43px)/1.16 var(--display); letter-spacing: -.035em;
+}
+.diag-impact-pair { display: flex; width: fit-content; }
+.diag-impact-pair .diag-impact {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 5px; margin: 0; color: var(--engrave);
+  font-size: 12px; line-height: 1.4;
+}
+.diag-impact + .diag-impact { padding-left: 23px; margin-left: 23px; border-left: 1px solid var(--ink-edge); }
+.diag-impact-pair .diag-impact strong { color: var(--face); font: 520 25px/1 var(--mono); letter-spacing: -.05em; }
+.diag-impact-pair .rd-impact strong { color: var(--reading); }
+
+.diag-map { min-width: 0; margin: 0; }
+.diag-map figcaption { margin-bottom: 10px; }
+.diag-wiring, .diag-no-lines { display: grid; grid-template-columns: clamp(57px, 7vw, 92px) minmax(0, 1fr); align-items: center; }
+.diag-no-lines { gap: 14px; color: var(--engrave); font-size: 13px; }
+.diag-node { position: relative; display: grid; width: 100%; justify-items: start; }
+.diag-node > span { width: 53px; margin-top: 5px; color: var(--engrave); font: 12px/1.2 var(--ui); text-align: center; }
+.diag-cabinet {
+  position: relative; width: 53px; height: 42px; border: 1px solid #93a18f; border-radius: 4px;
+  background: linear-gradient(155deg, #4c5b4e, #26342b 67%);
+  box-shadow: inset 0 2px #96a28a4d, inset 0 -4px #18251d, 0 2px 4px #10181055;
+}
+.diag-vents { position: absolute; inset: 8px 8px auto; height: 11px; background: repeating-linear-gradient(0deg, #82917f 0 1px, transparent 1px 4px); }
+.diag-port { position: absolute; left: 8px; bottom: 7px; width: 16px; height: 4px; border: 1px solid #81907e; background: #19241d; }
+.diag-led { position: absolute; right: 8px; bottom: 8px; width: 4px; height: 4px; border-radius: 50%; background: var(--reading); }
+.diag-wiring .diag-node::after {
+  position: absolute; top: 50%; left: 53px; right: 0; height: 1px; background: var(--wire); content: "";
+}
+.diag-tree { list-style: none; padding: 0 0 0 17px; }
+.diag-tree li {
+  position: relative; display: flex; align-items: center; justify-content: space-between; gap: 7px;
+  min-height: 32px; margin: 0; padding: 4px 0 4px 13px; border-bottom: 1px solid var(--ink-edge);
+}
+.diag-tree li::before {
+  position: absolute; top: 50%; left: -17px; width: 22px; border-top: 1px solid var(--wire); content: "";
+}
+.diag-tree li::after {
+  position: absolute; top: 0; bottom: -1px; left: -17px; border-left: 1px solid var(--wire); content: "";
+}
+.diag-tree li:first-child::after { top: 50%; }
+.diag-tree li:last-child::after { bottom: 50%; }
+.diag-tree li:only-child::after { display: none; }
+.diag-tree code { overflow-wrap: anywhere; color: var(--face); background: none; padding: 0; font: 560 13px/1.55 var(--mono); }
+.diag-line-state { flex: none; display: inline-flex; align-items: center; gap: 5px; color: var(--engrave); font-size: 11px; }
+.diag-line-state::before { content: ""; display: inline-block; width: 5px; height: 5px; border: 1px solid currentColor; border-radius: 50%; }
+.diag-tree [data-state="fail"] .diag-line-state { color: #f3ac79; }
+.diag-tree [data-state="fail"] .diag-line-state::before { transform: rotate(45deg); border-radius: 0; background: currentColor; }
+.diag-tree [data-state="ok"] .diag-line-state { color: #a6d5ac; }
+.diag-tree [data-state="ok"] .diag-line-state::before { background: currentColor; }
+.diag-map .diag-overflow { margin-top: 8px; color: var(--engrave); font-size: 12px; }
+
+.diag-details { display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(180px, .85fr); gap: clamp(20px, 3vw, 48px); margin-top: 25px; }
+.diag-subhead { display: flex; align-items: center; gap: 8px; padding: 0 0 9px; border-bottom: 1px solid var(--line-2); color: var(--text-2); }
+.diag-subhead h2 { color: var(--text); font: 650 17px/1.38 var(--display); letter-spacing: -.02em; }
+.diag-quantity { margin-inline-start: auto; color: var(--muted); font-size: 12px; white-space: nowrap; }
+.diag-socket { display: grid; grid-template-columns: minmax(64px, .32fr) minmax(0, 1fr); gap: 8px; align-items: baseline; padding: 12px 0; border-bottom: 1px dashed var(--line-2); }
+.diag-socket > span, .diag-muted, .diag-empty { color: var(--muted); font-size: 13px; }
+.diag-socket p { color: var(--text-2); font: 13px/1.6 var(--mono); }
+.diag-proof.rd-group { display: block; padding: 13px 0; }
+.diag-proof-head, .diag-proof-state { display: flex; align-items: center; gap: 7px; }
+.diag-proof-state { color: var(--text-2); font-size: 12px; font-weight: 600; }
+.diag-proof p { margin: 6px 0 0; color: var(--text); font-size: 14px; }
+.diag-proof .diag-projects { gap: 4px 8px; margin: 7px 0 0; }
+.diag-projects li { padding: 0; border: 0; font-size: 12px; color: var(--muted); }
+.diag-projects li + li::before { display: inline-block; margin-right: 8px; color: var(--line-3); content: "·"; }
+.diag-people { list-style: none; padding: 0; }
+.diag-people li, .diag-no-contact { margin: 0; padding: 12px 0 4px; color: var(--text); font-weight: 600; }
+.diag-handoff .diag-muted { margin-top: 3px; max-width: 29ch; font-size: 12px; }
+.diag-evidence .diag-empty, .diag-extras > ul { padding: 12px 0; }
+.diag-extras { margin-top: 20px; }
+.diag-extras > ul { padding-left: 18px; }
+.diag-source { display: flex; align-items: center; gap: 6px; color: var(--muted); margin: 17px 0 0; padding: 11px 0 3px; border-top: 1px solid var(--line); font-size: 12px; }
+.diag-source a { display: inline-flex; align-items: center; gap: 4px; margin-left: 12px; color: var(--text-2); white-space: nowrap; text-decoration: underline; text-underline-offset: 3px; }
+.diag-source a:hover { color: var(--accent); }
+.diag-source a svg { transform: rotate(-45deg); }
+.diag-unavailable { padding: 20px; background: var(--panel); border: 1px solid var(--line); border-left: 3px solid var(--line-3); }
+.diag-unavailable h2 { margin: 12px 0 6px; font: 650 22px/1.3 var(--display); }
+.diag-unavailable p, .diag-unavailable code { color: var(--text-2); }
+@media (max-width: 760px) {
+  .diag-stage { grid-template-columns: minmax(175px,.95fr) minmax(0,1.25fr); gap: 18px; }
+  .diag-details { grid-template-columns: minmax(0,1.65fr) minmax(145px,.9fr); }
+}
+@media (max-width: 600px) {
+  .diag-tabs { gap: 0; justify-content: space-between; }
+  .diag-tabs .subtab { gap: 4px; padding: 3px 4px 7px; }
+  .diag-tabs .subtab b { font-size: 13px; }
+  .diag-tabs .subtab svg { width: 13px; }
+  .diag-stage { grid-template-columns: 1fr; gap: 18px; padding: 18px; }
+  .diag-stage::before { mask-image: linear-gradient(180deg, transparent, black); }
+  .diag-summary { display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: end; gap: 5px 7px; }
+  .diag-kicker { grid-column: 1/-1; }
+  .diag-stage .diag-gateway-name { margin: 0; font-size: 24px; align-self: center; }
+  .diag-impact-pair .diag-impact { gap: 2px; font-size: 10px; }
+  .diag-impact + .diag-impact { margin-left: 7px; padding-left: 7px; }
+  .diag-impact-pair .diag-impact strong { font-size: 16px; }
+  .diag-map { padding-top: 12px; border-top: 1px solid var(--ink-edge); }
+  .diag-map figcaption { margin-bottom: 4px; }
+  .diag-wiring, .diag-no-lines { grid-template-columns: 72px minmax(0,1fr); }
+  .diag-details { grid-template-columns: 1fr; gap: 18px; margin-top: 18px; }
+  .diag-source { flex-wrap: wrap; align-items: baseline; }
+  .diag-source > span { flex: 1; min-width: min(210px,80%); }
+}
+@media (max-width: 355px) {
+  .diag-tabs .subtab svg { display: none; }
+  .diag-summary { display: block; }
+  .diag-stage .diag-gateway-name { margin: 6px 0 12px; }
+}
+
+.diag-endpoint {
+  display: flex; align-items: center; justify-content: space-between; gap: 7px; width: 100%;
+  min-height: 30px; padding: 3px; border: 0; background: transparent; color: inherit; text-align: left;
+}
+.diag-tree li { padding-block: 0; }
+.diag-endpoint:focus-visible { outline-color: var(--reading); outline-offset: 0; }
+.diag-endpoint:hover, .diag-endpoint:focus-visible { background: #d2dec90c; }
+.diag-line-state > svg { opacity: .65; }
+.diag-proof:focus { outline: 1px solid var(--accent-line); outline-offset: 3px; }
+@media (prefers-reduced-motion: no-preference) {
+  .diag-endpoint .diag-line-state > svg { transition: transform .16s ease, opacity .16s ease; }
+  .diag-endpoint:is(:hover,:focus-visible) .diag-line-state > svg { transform: translateX(2px); opacity: 1; }
+}
+@media (max-width: 600px) {
+  .diag-source a { flex-basis: 100%; margin-left: 20px; }
+}

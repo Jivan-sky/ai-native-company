@@ -16,10 +16,7 @@ export function renderTeam(): Kid[] {
   const out: Kid[] = [];
   const me = currentRole();
 
-  out.push(section("当前身份", "只决定这台浏览器怎么显示，不改变任何真实权限",
-    el("p", { class: "quiet" },
-      "看板现在没有登录。左上角那个下拉只影响**你看到哪几页**——它不发给后端，也不拦任何接口。",
-      "真身份接上之后，这张表不用重写：把「从下拉取」换成「从会话取」，判据本身不动。"),
+  out.push(section("演示身份", "选择角色，预览该角色在这台浏览器能看到的页面。",
     el("div", { class: "roles" },
       ...ROLES.map((r) => {
         const on = r.id === me;
@@ -39,27 +36,19 @@ export function renderTeam(): Kid[] {
     el("th", {}, "页面"),
     ...ROLES.map((r) => el("th", { class: "c" }, r.label)));
   const rows = PAGES.map((p) => el("tr", {},
-    el("td", {}, p.group === p.label ? p.label : p.group + " · " + p.label),
+    el("th", { scope: "row" }, p.label),
     ...ROLES.map((r) => el("td", { class: "c" },
       allowed(r.id as Role, p.id)
-        ? el("span", { class: "yes", title: "能看" }, "✓")
-        : el("span", { class: "no", title: "看不到" }, "—")))));
-  out.push(section("谁能看哪一页", "对每一页实时算的，不是手写的表",
-    el("table", { class: "matrix" }, el("thead", {}, head), el("tbody", {}, ...rows))));
+        ? el("span", { class: "yes", "aria-label": "可见", title: "可见" }, "✓")
+        : el("span", { class: "no", "aria-label": "不可见", title: "不可见" }, "—")))));
+  out.push(section("页面可见范围", "✓ 可见　— 不可见",
+    el("div", { class: "matrix-scroll" }, el("table", { class: "matrix" }, el("thead", {}, head), el("tbody", {}, ...rows)))));
 
-  // 角色说明：从 ROLES 读，不另写一份
-  out.push(section("四个角色分别是什么", "改这里等于改权限，所以它只有一处定义",
-    el("div", { class: "v2" },
-      el("div", { class: "card" },
-        ...ROLES.map((r) => el("div", { class: "row" },
-          el("div", { class: "what" }, el("b", {}, r.label)),
-          el("div", { class: "meta" }, r.note)))))));
-
-  out.push(section("这一页还缺什么", "如实写，不藏",
+  out.push(section("成员与操作权限", "",
     el("ul", { class: "gap-list" },
-      el("li", {}, "角色还是这台浏览器的事 —— 换台机器就变了。等真身份。"),
-      el("li", {}, "「谁能干什么动作」（签发授权、撤回、改配置）现在只写在能力表里，还没有界面。"),
-      el("li", {}, "成员的增删、岗位调整还没有入口，只能改 vault 里的文件。"))));
+      el("li", {}, "演示身份保存在当前浏览器，仅用于界面预览。切换角色不会更改后端权限。"),
+      el("li", {}, "签发、撤回和配置变更的权限记录在能力表中。"),
+      el("li", {}, "增删成员或调整岗位，请更新组织资料库中的成员档案。"))));
 
   return out;
 }
