@@ -34,10 +34,32 @@ try {
   });
   check(position.fits && position.named, "旧位置应夹回窗口内，助手应带有姓名");
   check(await page.evaluate(() => getComputedStyle(document.querySelector(".chat-launcher img")).animationName === "none"), "空闲时宠物应静止");
+  const face = "#anc-chat .guardian-pose";
+  const bounds = await page.evaluate((selector) => document.querySelector(selector).getBoundingClientRect().toJSON(), face);
+  // 双侧停稳之后的朝向应相反，脚下的按钮始终留在原处。
+  for (const fraction of [.18, .82]) {
+    await page.mouse.move(bounds.left + bounds.width * fraction, bounds.top + bounds.height * .5);
+    await page.waitForFunction(({selector, sign}) => {
+      const css = getComputedStyle(document.querySelector(selector)).transform;
+      return css !== "none" && new DOMMatrixReadOnly(css).m31 * sign > .035;
+    }, {selector:face, sign:fraction < .5 ? -1 : 1}, {timeout:2000});
+  }
+  check(await page.evaluate((x) => Math.abs(document.querySelector("#anc-chat").getBoundingClientRect().left - x) < 1,position.x),
+    "跟随指针应只转动角色，不应移动入口");
   await page.focus("#anc-chat");
   await page.keyboard.press("Enter");
   await page.waitForSelector("#anc-chat-panel.open", {state:"visible"});
   check(await page.evaluate(() => document.activeElement.classList.contains("chat-input")), "键盘打开时焦点应进入输入框");
+  await page.fill(".chat-input","尚未发送的草稿");
+  await page.focus(".guardian-pet-button");
+  await page.keyboard.press("Space");
+  check(await page.evaluate(() => {
+    const panel = document.querySelector(".chat-panel.open");
+    return panel?.querySelector(".guardian-pet-hint").textContent === "蹭蹭你的手" &&
+      panel.querySelector(".guardian-eye").getAnimations().some(a => a.effect.getTiming().iterations === 1) &&
+      panel.querySelector(".chat-input").value === "尚未发送的草稿" &&
+      !panel.querySelector(".chat-msg") && document.activeElement?.classList.contains("guardian-pet-button");
+  }), "键盘抚摸应留在助手内并保存未发送的草稿");
   await page.fill(".chat-input","状态回归");
   await page.keyboard.press("Enter");
   await page.waitForFunction(() => typeof window.finishGuardianReply === "function");
@@ -45,6 +67,11 @@ try {
   check(await page.evaluate(() => getComputedStyle(document.querySelector(".chat-launcher img")).animationIterationCount === "infinite"), "请求期间启用工作动效");
   await page.cdp("Emulation.setEmulatedMedia",{features:[{name:"prefers-reduced-motion",value:"reduce"}]});
   check(await page.evaluate(() => getComputedStyle(document.querySelector(".chat-launcher img")).animationName === "none"), "工作动效应尊重减少动态效果");
+  await page.click(".guardian-pet-button");
+  check(await page.evaluate(() => !!document.querySelector("#anc-chat.busy") &&
+    document.querySelector(".guardian-pet-hint").textContent === "蹭蹭你的手" &&
+    document.querySelector(".guardian-pet-button .guardian-sprite").getAnimations({subtree:true}).length === 0),
+    "减少动态时抚摸给出文字回应，消息继续处理");
   await page.evaluate(() => window.finishGuardianReply());
   await page.waitForFunction(() => document.querySelector(".chat-msg.agent .chat-text")?.textContent === "回归回复" && !document.querySelector(".chat-launcher.busy"));
   await page.keyboard.press("Escape");

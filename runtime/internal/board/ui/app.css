@@ -2593,9 +2593,9 @@ details > summary:focus-visible { outline-offset: -2px; }
 }
 
 .chat-launcher.guardian-launcher {
-  display: grid; justify-items: center; align-content: end; gap: 2px;
+  display: grid; justify-items: center; align-content: end; gap: 3px;
   bottom: max(18px, env(safe-area-inset-bottom)); right: max(22px, env(safe-area-inset-right));
-  width: 96px; height: 83px; margin: 0; padding: 0 3px 2px; border: 0; border-radius: 12px;
+  width: 132px; height: auto; margin: 0; padding: 0 3px 2px; border: 0; border-radius: 15px;
   color: var(--text); background: transparent; box-shadow: none; touch-action: none;
   -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none;
 }
@@ -2603,26 +2603,32 @@ details > summary:focus-visible { outline-offset: -2px; }
   position: relative; display: grid; width: 100%; align-items: end; pointer-events: none;
 }
 .guardian-figure::before {
-  content: ""; position: absolute; inset: auto 10% -2% 13%; height: 12%; border-radius: 50%;
-  background: radial-gradient(ellipse, rgb(29 24 15 / 29%), transparent 72%); pointer-events: none;
+  content: ""; position: absolute; inset: auto 12% -.5% 12%; height: 13%; border-radius: 50%;
+  background: radial-gradient(ellipse, rgb(71 52 32 / 25%) 0%, rgb(71 52 32 / 12%) 36%, transparent 73%);
+  pointer-events: none;
 }
 .guardian-sprite {
-  position: relative; display: block; width: 100%; aspect-ratio: 320 / 188;
-  pointer-events: none; image-rendering: pixelated;
+  position: relative; display: block; width: 100%; pointer-events: none; image-rendering: auto;
 }
-.guardian-portrait { display: block; width: 100%; height: 100%; pointer-events: none; }
+.guardian-pose { position: relative; display: block; width: 100%; transform-origin: 50% 90%; }
+.guardian-portrait { display: block; width: 100%; height: auto; pointer-events: none; }
 .guardian-body, .guardian-shield { display: none; }
 
 .guardian-tag {
-  position: relative; display: block; padding: 2px 8px; border: 1px solid var(--line-2); border-radius: 8px;
-  color: var(--text-2); background: var(--panel); box-shadow: 0 1px 1px rgb(20 26 20 / 6%);
-  font: 600 10px/1.35 var(--ui); letter-spacing: .035em; pointer-events: none;
+  position: relative; display: block; padding: 2px 9px; border: 1px solid var(--line); border-radius: 100px;
+  color: var(--text-2); background: var(--panel); box-shadow: 0 2px 5px rgb(32 29 21 / 10%);
+  font: 580 11px/1.35 var(--ui); letter-spacing: .035em; pointer-events: none;
 }
 .guardian-launcher.busy .guardian-tag { color: var(--accent); border-color: var(--accent); }
 .guardian-launcher:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .chat-launcher.guardian-launcher.dragging { transform: none; }
 .guardian-identity { min-width: 0; display: flex; align-items: center; gap: 12px; }
-.guardian-identity .guardian-sprite { flex: none; width: 62px; }
+.guardian-pet-button { flex: none; display: grid; justify-items: center; row-gap: 1px; padding: 3px 6px 2px;
+  color: var(--muted); border: 0; border-radius: 12px; background: transparent; cursor: pointer; }
+.guardian-pet-button:is(:hover,:focus-visible) { color: var(--accent); background: var(--accent-soft); }
+.guardian-pet-button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.guardian-pet-button .guardian-sprite { width: 76px; }
+.guardian-pet-hint { font: 500 11px/1.35 var(--ui); }
 .guardian-identity strong { display: block; color: var(--text); font-size: 16px; font-weight: 650; }
 .guardian-wait { color: var(--muted); }
 .chat-panel .chat-head {
@@ -2653,9 +2659,9 @@ details > summary:focus-visible { outline-offset: -2px; }
 .chat-panel .chat-list:empty { display: none; }
 .chat-panel.open { z-index: 61; }
 .chat-panel {
-  bottom: max(112px, calc(92px + env(safe-area-inset-bottom))); border-radius: 10px;
-  max-height: min(72vh, calc(100vh - 124px), 620px);
-  max-height: min(72dvh, calc(100dvh - 124px), 620px);
+  bottom: max(148px, calc(130px + env(safe-area-inset-bottom))); border-radius: 10px;
+  max-height: min(72vh, calc(100vh - 160px), 620px);
+  max-height: min(72dvh, calc(100dvh - 160px), 620px);
 }
 .chat-panel .chat-compose { align-items: end; padding: 12px; background: var(--surface-inset); }
 .chat-panel .chat-input { min-width: 0; background: var(--panel); }
@@ -2663,78 +2669,108 @@ details > summary:focus-visible { outline-offset: -2px; }
 @media (max-width: 560px) {
   .chat-launcher.guardian-launcher {
     right: max(12px, env(safe-area-inset-right)); bottom: max(13px, env(safe-area-inset-bottom));
-    width: 78px; height: 69px;
+    width: 99px;
   }
   .chat-panel {
-    bottom: max(91px, calc(78px + env(safe-area-inset-bottom)));
-    max-height: min(76vh, calc(100vh - 104px));
-    max-height: min(76dvh, calc(100dvh - 104px));
+    bottom: max(116px, calc(104px + env(safe-area-inset-bottom)));
+    max-height: min(76vh, calc(100vh - 130px));
+    max-height: min(76dvh, calc(100dvh - 130px));
   }
 }
 @media (prefers-reduced-motion: no-preference) {
-  /* The wrist seams follow the silhouette of the 320 × 188 drawing.
-     Each mask stays in image coordinates while its limb rotates around the grip. */
+  .guardian-pose {
+    transform: perspective(350px) rotateY(var(--guardian-turn, 0deg)) rotateX(var(--guardian-nod, 0deg));
+    transition: transform 260ms cubic-bezier(.2,.75,.3,1);
+  }
+
+  /* Both wrist cuts include a little of the forearm underneath the turning paw.
+     This keeps the fur continuous at the end of the salute and the inhale. */
   .guardian-portrait {
-    clip-path: polygon(0 0,18% 0,18% 51%,16.5% 55%,16.5% 68%,15.4% 73%,16.6% 79%,14.5% 84%,0 84%);
-    transform-origin: 16% 63%;
+    clip-path: polygon(0 0, 17.4% 0, 17.4% 46%, 19.5% 51%, 20% 59%, 19% 67%, 16.7% 71%, 16.7% 81.5%, 0 81.5%);
+    transform-origin: 17.8% 58.5%;
   }
   .guardian-body, .guardian-shield {
     position: absolute; inset: 0; display: block;
     background: url("/anc-guardian.png") center / 100% 100% no-repeat;
   }
   .guardian-body {
-    clip-path: polygon(18% 0,73.2% 0,73.2% 49%,69% 50.8%,67.3% 54%,67.3% 65.8%,69.8% 70%,75.1% 74%,77.3% 86%,81% 100%,0 100%,0 84%,14.5% 84%,16.6% 79%,15.4% 73%,16.5% 68%,16.5% 55%,18% 51%);
-    transform-origin: 48% 95%; animation: guardian-breathe 3.6s ease-in-out infinite;
+    clip-path: polygon(16.6% 0, 77.5% 0, 77.5% 43%, 76.2% 46%, 75.6% 51%, 75.6% 60%,
+      77.4% 65%, 78% 68%, 79.1% 74.5%, 80.2% 81%, 82% 87%, 84.3% 92%, 86% 100%,
+      0 100%, 0 82%, 16% 82%, 16% 71%, 17.5% 66%, 18.2% 59%, 17.4% 51%, 16.6% 46%);
+    transform-origin: 52% 95%; animation: guardian-breathe 3.8s ease-in-out infinite;
   }
   .guardian-shield {
-    clip-path: polygon(73.2% 0,100% 0,100% 100%,81% 100%,77.3% 86%,75.1% 74%,69.8% 70%,67.3% 65.8%,67.3% 54%,69% 50.8%,73.2% 49%);
-    transform-origin: 70% 62%; animation: guardian-shield-rest 3.6s ease-in-out infinite;
+    clip-path: polygon(77% 0, 100% 0, 100% 100%, 85.7% 100%, 84% 92%, 81.8% 87%, 79.8% 81%, 78.6% 74%,
+      77.8% 68%, 76% 64%, 74.3% 60%, 74.4% 51%, 75.2% 46%, 77% 42%);
+    transform-origin: 76.1% 55.5%; animation: guardian-shield-rest 3.8s ease-in-out infinite;
   }
   .guardian-eye {
-    position: absolute; transform: scaleY(0); transform-origin: center top;
-    clip-path: polygon(0 25%,18% 7%,65% 0,88% 12%,100% 35%,100% 76%,75% 98%,20% 100%,0 74%);
-    background: linear-gradient(177deg, #ce934d 0 56%, #553017 58% 67%, #e5ad68 70% 100%);
-    animation: guardian-blink 5.8s steps(2, end) infinite;
+    position: absolute; inset: 0; opacity: 0;
+    background: url("/anc-guardian-blink.webp") center / 100% 100% no-repeat;
+    animation: guardian-blink 6.2s linear infinite;
   }
-  .guardian-eye.far { left: 24.3%; top: 40.7%; width: 6.3%; height: 11.6%; }
-  .guardian-eye.near { left: 36.9%; top: 44.6%; width: 13%; height: 9.1%; }
   .guardian-launcher:not(.dragging):not(.busy):is(:hover,:focus-visible) .guardian-shield,
-  .chat-panel.open:not(.streaming) .guardian-shield {
-    animation: guardian-salute .92s ease-out 1, guardian-shield-rest 3.6s .92s ease-in-out infinite;
+  .chat-panel.greeting:not(.streaming) .guardian-shield {
+    animation: guardian-salute 1.1s cubic-bezier(.35,.04,.32,1) 1,
+               guardian-shield-rest 3.8s 1.1s ease-in-out infinite;
   }
   .guardian-launcher.busy .guardian-portrait, .chat-panel.streaming .guardian-portrait {
-    animation: guardian-knife-ready 1.65s ease-in-out infinite;
+    animation: guardian-knife-ready 2s ease-in-out infinite;
   }
   .guardian-launcher.busy .guardian-shield, .chat-panel.streaming .guardian-shield {
-    animation: guardian-shield-ready 1.65s ease-in-out infinite;
+    animation: guardian-shield-ready 2s ease-in-out infinite;
+  }
+  .guardian-pet-button.is-petted .guardian-pose {
+    transform-origin: 48% 88%; animation: guardian-pet-nuzzle 1.55s cubic-bezier(.32,.02,.28,1) both;
+  }
+  .guardian-pet-button.is-petted .guardian-eye { animation: guardian-pet-eyes 1.55s ease both; }
+  .chat-panel.open:not(.streaming) .guardian-pet-button.is-petted .guardian-shield {
+    animation: guardian-pet-shield 1.55s ease-in-out both;
   }
   .guardian-launcher.dragging .guardian-sprite * { animation: none; }
+  @keyframes guardian-pet-nuzzle {
+    0%, 100% { transform: none; }
+    18% { transform: translateY(1.6%) scale(1.015,.98); }
+    45%, 57% { transform: translate(-2.4%,1%) rotate(-6deg) scale(1.012,.98); }
+    76% { transform: translate(-1%,.7%) rotate(-3deg); }
+  }
+  @keyframes guardian-pet-eyes {
+    0%, 100% { opacity: 0; transform: translateY(-.4%); clip-path: inset(0 0 65% 0); }
+    19%, 66% { opacity: 1; transform: none; clip-path: inset(0 0 46% 0); }
+    82% { opacity: 0; transform: translateY(-.4%); clip-path: inset(0 0 65% 0); }
+  }
+  @keyframes guardian-pet-shield {
+    0%, 100% { transform: none; }
+    45%, 62% { transform: rotate(4deg); }
+  }
   @keyframes guardian-breathe {
     0%, 100% { transform: scale(1,1); }
-    50% { transform: scale(.991,1.042); }
+    44% { transform: scale(1.004,1.022) rotate(-.35deg); }
+    73% { transform: scale(1.001,1.008); }
   }
   @keyframes guardian-blink {
-    0%, 43%, 48%, 100% { transform: scaleY(0); }
-    45%, 46% { transform: scaleY(1); }
+    0%, 43.7%, 48.7%, 100% { opacity: 0; transform: translateY(-.45%); clip-path: inset(0 0 65% 0); }
+    45.3%, 46% { opacity: 1; transform: translateY(0); clip-path: inset(0 0 46% 0); }
   }
   @keyframes guardian-shield-rest {
     0%, 100% { transform: none; }
-    50% { transform: translateY(-.5%) rotate(-2deg); }
+    49% { transform: rotate(-1.3deg); }
   }
   @keyframes guardian-salute {
     0%, 100% { transform: none; }
-    24% { transform: translate(-1%,-4%) rotate(-16deg); }
-    48% { transform: translate(0,-1%) rotate(5deg); }
-    68% { transform: translate(-.5%,-2%) rotate(-9deg); }
+    12% { transform: rotate(2deg); }
+    42% { transform: translate(-.4%,-.7%) rotate(-12deg); }
+    61% { transform: translate(-.35%,-.6%) rotate(-10.5deg); }
+    83% { transform: rotate(1.2deg); }
   }
   @keyframes guardian-knife-ready {
-    0%, 100% { transform: rotate(-4deg); }
-    40% { transform: translate(1%,-2%) rotate(13deg); }
-    64% { transform: rotate(8deg); }
+    0%, 100% { transform: rotate(-1deg); }
+    42% { transform: rotate(7deg); }
+    70% { transform: rotate(4deg); }
   }
   @keyframes guardian-shield-ready {
-    0%, 100% { transform: rotate(-5deg); }
-    48% { transform: translate(-2%,-1.5%) rotate(-14deg); }
-    72% { transform: translate(-1%,0) rotate(-9deg); }
+    0%, 100% { transform: rotate(-1deg); }
+    54% { transform: translate(-.4%,-.4%) rotate(-8deg); }
+    72% { transform: rotate(-7deg); }
   }
 }

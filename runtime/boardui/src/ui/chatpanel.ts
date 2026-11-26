@@ -6,12 +6,13 @@ import { el } from "../core/dom";
 // 所以面板里能看见的不只是回答，还有：调了哪个工具、花了多少、为什么被拒。
 
 const guardianName = "我的刀盾";
-// 同一张透明画稿分三层，在手腕处转动刀和盾。减少动态效果时直接显示整张原画。
+// 脚掌位置固定，躯干、前爪和眼睑使用同一套原画坐标。
 const portrait = () => el("span", { class: "guardian-sprite", "aria-hidden": "true" },
-  el("img", { class: "guardian-portrait", src: "/anc-guardian.png", alt: "", draggable: "false" }),
-  el("span", { class: "guardian-shield" }),
-  el("span", { class: "guardian-body" },
-    el("span", { class: "guardian-eye far" }), el("span", { class: "guardian-eye near" })));
+  el("span", { class: "guardian-pose" },
+    el("img", { class: "guardian-portrait", src: "/anc-guardian.png", width: "704", height: "419", alt: "", draggable: "false" }),
+    el("span", { class: "guardian-body" },
+      el("span", { class: "guardian-eye" })),
+    el("span", { class: "guardian-shield" })));
 
 let panelOpen = false;
 let token = "";
@@ -87,9 +88,31 @@ export function mountChatPanel(): void {
       ask("谁在等谁？"),
       ask("这个项目的卡点在哪？")));
   const status = el("span", { class: "chat-sub", role: "status" }, "ANC 看板助手");
+  const petHint = el("span", { class: "guardian-pet-hint", "aria-live": "polite" }, "摸摸它");
+  const petButton = el("button", { class: "guardian-pet-button", type: "button",
+    "aria-label": "摸摸我的刀盾", title: "摸摸它" }, portrait(), petHint);
+  let petTimer = 0;
+  petButton.addEventListener("click", () => {
+    window.clearTimeout(petTimer);
+    if (petButton.classList.contains("is-petted")) {
+      // 相同动作再次触发时回到起势；呼吸和聊天状态继续运行。
+      for (const animation of petButton.getAnimations({ subtree: true })) {
+        if (animation instanceof CSSAnimation && animation.animationName.startsWith("guardian-pet-")) {
+          animation.currentTime = 0;
+        }
+      }
+    } else {
+      petButton.classList.add("is-petted");
+    }
+    petHint.textContent = "蹭蹭你的手";
+    petTimer = window.setTimeout(() => {
+      petButton.classList.remove("is-petted");
+      petHint.textContent = "摸摸它";
+    }, 1600);
+  });
   const panel = el("div", { class: "chat-panel", id: "anc-chat-panel", role: "dialog", "aria-labelledby": "guardian-title" },
     el("div", { class: "chat-head" },
-      el("div", { class: "guardian-identity" }, portrait(),
+      el("div", { class: "guardian-identity" }, petButton,
         el("div", {}, el("strong", { id: "guardian-title" }, guardianName), status)),
       el("button", { class: "chat-close", type: "button", "aria-label": "收起我的刀盾", title: "收起" }, "×")),
     empty, list,
@@ -102,9 +125,13 @@ export function mountChatPanel(): void {
   }, el("span", { class: "guardian-figure" }, portrait()), el("span", { class: "guardian-tag" }, guardianName));
   document.body.append(launcher, panel);
 
+  let greetingTimer = 0;
   const toggle = (open: boolean): void => {
     panelOpen = open;
     panel.classList.toggle("open", open);
+    window.clearTimeout(greetingTimer);
+    panel.classList.toggle("greeting", open);
+    if (open) greetingTimer = window.setTimeout(() => panel.classList.remove("greeting"), 1100);
     launcher.setAttribute("aria-expanded", String(open));
     launcher.title = (open ? "收起" : "打开") + guardianName;
     launcher.setAttribute("aria-label", launcher.title);
@@ -144,6 +171,12 @@ export function mountChatPanel(): void {
 
   let drag: { id: number; x: number; y: number; startX: number; startY: number; moved: boolean } | null = null;
   let suppressPointerClick = false;
+  const motion = window.matchMedia("(prefers-reduced-motion: no-preference)");
+  const releasePose = (): void => {
+    launcher.style.removeProperty("--guardian-turn");
+    launcher.style.removeProperty("--guardian-nod");
+  };
+  launcher.addEventListener("pointerleave", releasePose);
   launcher.addEventListener("pointerdown", (ev) => {
     if (!ev.isPrimary || ev.button !== 0) return;
     suppressPointerClick = false;
@@ -152,9 +185,20 @@ export function mountChatPanel(): void {
     launcher.setPointerCapture(ev.pointerId);
   });
   launcher.addEventListener("pointermove", (ev) => {
-    if (!drag || ev.pointerId !== drag.id) return;
+    if (!drag) {
+      if (ev.isPrimary && ev.pointerType !== "touch" && motion.matches) {
+        const rect = launcher.getBoundingClientRect();
+        const x = (ev.clientX - rect.left) / rect.width - .5;
+        const y = (ev.clientY - rect.top) / rect.height - .5;
+        launcher.style.setProperty("--guardian-turn", (x * 20).toFixed(2) + "deg");
+        launcher.style.setProperty("--guardian-nod", (y * -12).toFixed(2) + "deg");
+      }
+      return;
+    }
+    if (ev.pointerId !== drag.id) return;
     const dx = ev.clientX - drag.startX, dy = ev.clientY - drag.startY;
     if (!drag.moved && Math.abs(dx) + Math.abs(dy) < 4) return;
+    if (!drag.moved) releasePose();
     drag.moved = true;
     launcher.classList.add("dragging");
     place(drag.x + dx, drag.y + dy);
