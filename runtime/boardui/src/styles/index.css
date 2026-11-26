@@ -11,4 +11,6 @@
 @import './studio.css';
 @import './studio-shell.css';
 @import './studio-overview.css';
+@import './overview-focus.css';
+@import './system-diagnostics.css';
 @import './pet.css';

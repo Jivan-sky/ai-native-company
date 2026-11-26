@@ -1,10 +1,11 @@
 // /next 的总览与审计和完整看板共用 /api/*，静态资源随 Go 二进制分发。
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
-import { Alert, Button, ConfigProvider, Input, Menu, Statistic, Table, Tag, theme } from "antd";
+import { Alert, Button, ConfigProvider, Grid, Input, Menu, Statistic, Table, Tag, theme } from "antd";
 import zhCN from "antd/locale/zh_CN";
 import type { ColumnsType } from "antd/es/table";
 import "./board.css";
+import "../../boardui/src/styles/overview-focus.css";
 
 type Member = { disabled: boolean; domains: string[] };
 type Domain = { slug: string; name: string; what: string };
@@ -12,9 +13,9 @@ type Board = { company: { name: string }; members: Member[]; domains: Domain[]; 
 type Pending = { id: string; title: string; who: string; to: string };
 type Approvals = { wired: boolean; count: number; pending: Pending[]; why?: string };
 type Timeline = { wired: boolean; total: number; cases: { key: string; title: string; last_at: string }[] };
-type Runtime = { wired: boolean; gateway: string; bots: { state: string }[] };
-type AuditRow = { id: string; at: string; actor: string; action: string; object: string; result: string; why?: string; src?: string };
-type Audit = { wired: boolean; total: number; records: AuditRow[] };
+type Runtime = { wired: boolean; gateway: string; gateway_why?: string; handlers?: string[]; bots: { state: string }[] };
+type AuditRow = { id: string; at: string; actor: string; action: string; object: string; result: string; band?: string; why?: string; src?: string };
+type Audit = { wired: boolean; total: number; records: AuditRow[]; bands?: Record<string, number> };
 type Read<T> = { data?: T; error?: string };
 type OverviewData = { board: Read<Board>; approvals: Read<Approvals>; timeline: Read<Timeline>; runtime: Read<Runtime> };
 
@@ -72,17 +73,23 @@ function Overview() {
   return <div className="next-overview">
     <header className="next-pagehead"><h1>组织总览</h1><span>{b?.company.name}</span></header>
     {data?.board.error && message(data.board.error, retry)}
-    <section className="next-hero" aria-label="运行与连接" data-fault={showSignal}>
-      <img className="next-hero-art" src="/board-scene.jpg" alt="" fetchPriority="high" />
-      <div className="next-hero-content">
-        <div className="next-hero-label"><i data-fault={showSignal} />运行与连接</div>
+    <div className="next-stage">
+    <section className="ov-hero" aria-label="运行与连接" data-fault={showSignal}>
+      <div className="ov-scene" aria-hidden="true" />
+      <div className="ov-hero-body">
+        <div className={"ov-signal " + (showSignal ? "alert" : rt?.wired ? "normal" : "quiet")}>运行与连接</div>
         <h2>{runtimeTitle}</h2>
-        <p>{data?.runtime.error || runtimeDetail}</p>
-        <a href="/#/system?tab=runtime">查看运行矩阵 <span aria-hidden="true">→</span></a>
+        {(data?.runtime.error || runtimeDetail) && <p>{data?.runtime.error || runtimeDetail}</p>}
+        <a className="ov-primary" href="/#/system?tab=runtime">查看运行依据 <span aria-hidden="true">→</span></a>
       </div>
+      {rt?.wired && (rt.gateway_why || showSignal) && <dl className="ov-hero-facts">
+        {rt.gateway_why && <div><dt>探针依据</dt><dd>{rt.gateway_why}</dd></div>}
+        {showSignal && <div><dt>报红联系人</dt><dd>{rt.handlers?.join("、") || "未配置"}</dd></div>}
+      </dl>}
     </section>
-    <div className="next-stats">
+    <section className="next-register"><h2>组织概况</h2><div className="next-stats">
       {stats.map(([title, value, href]) => <a key={title} href={href}><Statistic title={title} value={value} /><Arrow /></a>)}
+    </div></section>
     </div>
     <section className="next-section">
       <div className="next-section-head"><h3>业务模块</h3><a href="/#/org?tab=domains">查看业务域 <Arrow /></a></div>
@@ -90,7 +97,7 @@ function Overview() {
         {b?.domains?.map(domain => {
           const people = b.members.filter(m => !m.disabled && m.domains?.includes(domain.slug)).length;
           const projects = b.projects.filter(p => p.domain === domain.slug).length;
-          const agents = b.agents.filter(a => a.domain === domain.slug).length;
+          const agents = b.agents?.filter(a => a.domain === domain.slug).length ?? "—";
           return <a className="next-domain" key={domain.slug} href={"/#/projects?domain=" + encodeURIComponent(domain.slug)}>
             <div><strong>{domain.name || domain.slug}</strong><p>{domain.what}</p></div>
             <span className="next-domain-facts">{people} 人 <b>·</b> {projects} 项目 <b>·</b> {agents} Agent</span><Arrow />
@@ -120,16 +127,25 @@ function Overview() {
   </div>;
 }
 
-const resultLabels: Record<string, string> = { ok: "通过", denied: "被拒", failed: "失败" };
+const resultLabels: Record<string, string> = { ok: "通过", denied: "被拒", failed: "失败", unknown: "未判定" };
+const resultColumn: ColumnsType<AuditRow>[number] = { title: "结果", dataIndex: "result", width: 82,
+  render: (v: string, row: AuditRow) => <Tag className="next-result" data-result={row.band || v}>{resultLabels[v] || v || "未记"}</Tag> };
 const columns: ColumnsType<AuditRow> = [
   { title: "时间", dataIndex: "at", width: 157, sorter: (a, b) => a.at.localeCompare(b.at),
-    render: (at: string) => <time>{at.replace("T", " ").slice(0, 16)}</time> },
+    render: (at: string) => <time dateTime={at}>{at.replace("T", " ").slice(0, 16)}</time> },
   { title: "谁", dataIndex: "actor", width: 104 },
   { title: "做了什么", dataIndex: "action", width: 115, filters: [{ text: "read", value: "read" }, { text: "invoke", value: "invoke" }], onFilter: (v, r) => r.action === v },
   { title: "对谁", dataIndex: "object", ellipsis: true },
-  { title: "结果", dataIndex: "result", width: 82, render: (v: string) => <Tag className="next-result" data-result={v}>{resultLabels[v] ?? v}</Tag> },
+  resultColumn,
   { title: "为什么", dataIndex: "why", ellipsis: true },
   { title: "来源", dataIndex: "src", width: 180, ellipsis: true, render: (v?: string) => v ? <code>{v}</code> : "—" },
+];
+
+const compactColumns: ColumnsType<AuditRow> = [
+  { title: "行使记录", key: "entry", render: (_, r) => <div className="next-entry">
+    <strong>{r.actor || "未记操作者"}</strong><span>{r.action || "动作未提供"}</span>
+    <time dateTime={r.at}>{r.at.replace("T", " ").slice(0, 16)}</time>
+  </div> }, resultColumn,
 ];
 
 function AuditPage() {
@@ -138,16 +154,28 @@ function AuditPage() {
   const data = result?.data;
   const search = q.trim().toLowerCase();
   const rows = (data?.records ?? []).filter(r => [r.actor, r.action, r.object, r.result, r.why].join(" ").toLowerCase().includes(search));
+  const compact = Grid.useBreakpoint().md === false;
   return <section className="next-audit">
     <header className="next-pagehead"><h1>审计流水</h1></header>
     {result?.error ? message(result.error, retry) : <>
-      <div className="next-audit-tools">
-        <span className="next-total">{data?.wired ? <><strong>{data.total}</strong> 条记录</> : data ? "审计未接入" : "正在读取记录"}</span>
+      <div className="next-audit-register">
+        <div className="next-total">{data?.wired ? <><span>已归集记录</span><strong>{data.total}</strong></> : data ? "审计未接入" : "正在读取记录"}</div>
+        {data?.wired && data.bands && <dl className="next-bands" aria-label="全量审计结果">
+          {Object.entries(resultLabels).map(([key,label]) => <div key={key} data-result={key}>
+            <dt>{label}</dt><dd>{data.bands![key] ?? "—"}</dd>
+          </div>)}
+        </dl>}
+      </div>
+      <div className="next-audit-tools"><h2>行使记录</h2>
         <Input.Search aria-label="搜索审计记录" allowClear placeholder="搜索人员、动作、对象或原因" onChange={e => setQ(e.target.value)} />
       </div>
-      <Table<AuditRow> size="middle" rowKey={r => r.src || r.id} columns={columns} dataSource={rows}
+      {data?.wired && data.total > data.records.length && <p className="next-scope">当前载入最新 {data.records.length} 条，搜索范围为已载入记录。</p>}
+      <Table<AuditRow> size="middle" rowKey={r => r.src || r.id} columns={compact ? compactColumns : columns} dataSource={rows}
         loading={!result} locale={{emptyText: search ? "没有匹配的审计记录" : data?.wired ? "暂无审计记录" : "审计数据暂不可读"}}
-        pagination={{ defaultPageSize: 50, showSizeChanger: true, showTotal: t => `共 ${t} 条` }} scroll={{x: 1000}} />
+        expandable={compact ? {columnWidth:36, expandedRowRender:r => <dl className="next-entry-detail">
+          <dt>对象</dt><dd>{r.object || "未能判定"}</dd><dt>原因</dt><dd>{r.why || "未记"}</dd>
+          <dt>来源</dt><dd>{r.src || "未记"}</dd></dl>} : undefined}
+        pagination={{ defaultPageSize: 50, showSizeChanger: true, showTotal: t => `共 ${t} 条` }} scroll={compact ? undefined : {x: 1000}} />
     </>}
   </section>;
 }
@@ -167,8 +195,8 @@ function App() {
   }
   return <ConfigProvider locale={zhCN} theme={{
     algorithm: dark ? theme.darkAlgorithm : theme.defaultAlgorithm,
-    token: { colorPrimary:dark?"#f39664":"#a8441e", colorText:dark?"#eeeae2":"#242623", colorTextSecondary:dark?"#bdbab0":"#68675e",
-      colorBgContainer:dark?"#282a27":"#fcfbf8", colorBorderSecondary:dark?"#484940":"#d9d6cc",
+    token: { colorPrimary:dark?"#e7a47e":"#95471e", colorText:dark?"#eef0e6":"#23322b", colorTextSecondary:dark?"#b9c0b3":"#62685e",
+      colorBgContainer:dark?"#263129":"#fcfbf7", colorBorderSecondary:dark?"#414e43":"#dadacf",
       borderRadius:4, fontFamily:'"Helvetica Neue","PingFang SC","Microsoft YaHei",sans-serif' },
     components: { Menu:{ darkItemBg:"transparent", darkItemColor:"#c7c7be", darkItemSelectedBg:"#393b35", darkItemSelectedColor:"#fff5e9" } }
   }}>

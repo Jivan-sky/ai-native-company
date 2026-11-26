@@ -4,6 +4,7 @@ import { localTime, shortTime } from "../core/format";
 import { emptyNote } from "../ui/blocks";
 import { currentRole, visible } from "../core/roles";
 import { metricButton } from "../core/metrics";
+import { unknownState } from "../ui/states";
 
 // 「数据」页：数据源 → 目录 → 分级/策略；右边可以直接跑一条只读查询。
 //
@@ -99,9 +100,9 @@ export function renderData(d: Data): Kid[] {
   }
   if (!v.wired) {
     const missing = /no such file|cannot find the (?:path|file)/i.test(v.why ?? "");
-    const reason = missing ? "尚未找到数据源目录。配置数据源后刷新即可查看。"
-      : "请核对数据源目录及其读取权限，然后刷新。";
-    return [banner("warn", "数据源目录未接入", [el("span", {}, reason)])];
+    const reason = missing ? "请在组织资料库的同级目录 datasources/ 中放入数据源定义，然后重试。"
+      : "请检查 datasources/ 的位置以及看板服务的读取权限，然后重试。";
+    return [unknownState("数据源目录未接入", reason)];
   }
   const out: Kid[] = [];
   const active = d.cat?.datasource ?? d.fileSnap?.datasource ?? "";

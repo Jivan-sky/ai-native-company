@@ -127,10 +127,11 @@ export function sidebar(page: Page, d: Data | null): HTMLElement {
         el("img", { class: "studio-mark", src: "/favicon.svg", alt: "", width: "32", height: "32" }),
         el("span", { class: "bt" }, el("b", {}, "ANC"), el("small", {}, "AI Native Company"))),
       collapse),
+    searchButton("rail-search"), nav,
     el("div", { class: "side-workspace", title: c ? [c.platform, c.timezone].filter(Boolean).join(" · ") : "" },
       iconBox("building"), el("span", { class: "ws-text" },
         el("small", {}, "当前工作区"), el("b", {}, c ? dash(c.name) : "正在读取"))),
-    nav, grip);
+    grip);
   // 宽度必须在这里读回来。拖拽只改了 DOM 上的 style.width，而任何一次重绘
   // （点按钮 → API → shell()）都会重建这个 aside —— 不读回来，用户拖完点一下就弹回原位。
   // 这是"存了却没恢复"，等于没存。
@@ -198,6 +199,13 @@ export function domainSwitcher(page: Page, d: Data | null): Kid {
   return sel;
 }
 
+function searchButton(placement: string): HTMLElement {
+  const cmd = el("button", { class: "cmd-btn " + placement, type: "button", "aria-label": "搜索与跳转", title: "搜索页面、成员、项目或 Agent" },
+    icon("search", 16), el("span", { class: "label" }, "搜索与跳转"), el("kbd", { class: "kbd" }, isMac() ? "⌘ K" : "Ctrl K"));
+  cmd.addEventListener("click", openPalette);
+  return cmd;
+}
+
 export function topbar(page: Page, d: Data | null): HTMLElement {
   const menu = el("button", { class: "icon-btn menu-btn", type: "button", "aria-label": "打开导航", "aria-controls": "board-sidebar", "aria-expanded": "false" }, icon("menu", 17));
   menu.addEventListener("click", () => {
@@ -206,9 +214,6 @@ export function topbar(page: Page, d: Data | null): HTMLElement {
     menu.setAttribute("aria-expanded", String(open));
     if (open) app?.querySelector<HTMLAnchorElement>(".nav-item.active")?.focus();
   });
-  const cmd = el("button", { class: "cmd-btn", type: "button", "aria-label": "搜索与跳转" },
-    icon("search", 14), el("span", { class: "label" }, "搜索页面、成员、项目、Agent…"), el("span", { class: "kbd" }, isMac() ? "⌘K" : "Ctrl K"));
-  cmd.addEventListener("click", openPalette);
   const refresh = el("button", { class: "icon-btn", type: "button", "aria-label": "刷新", title: "刷新" }, icon("refresh", 15));
   refresh.addEventListener("click", () => reload(true));
   const dark = currentTheme() === "dark";
@@ -219,8 +224,11 @@ export function topbar(page: Page, d: Data | null): HTMLElement {
   const roleSel = roleSwitcher(page);
   return el("header", { class: "topbar" },
     menu,
-    cmd,
+    el("div", { class: "page-location", "aria-label": "当前位置" },
+      icon("grid", 14), el("span", {}, navGroups[page.id] ?? "工作区"),
+      el("i", { "aria-hidden": "true" }, "/"), el("b", {}, page.label)),
     el("div", { class: "top-actions" },
+      searchButton("mobile-search"),
       domainSwitcher(page, d),
       el("label", { class: "studio-role" }, el("span", {}, "演示身份"), roleSel),
       themeBtn, refresh, copy));
@@ -228,6 +236,30 @@ export function topbar(page: Page, d: Data | null): HTMLElement {
 
 export function pageHead(page: Page): HTMLElement {
   return el("header", { class: "page-head studio-heading" }, el("h1", {}, page.label));
+}
+
+// 目录使用本次实际渲染的标题，切换标签或身份后会跟着内容重建。
+// 页内跳转只滚动并移交焦点，保留 hash 路由及用户已选的筛选条件。
+function pageOutline(col: HTMLElement): HTMLElement | null {
+  const headings = Array.from(col.querySelectorAll<HTMLElement>(":scope > .sec > h2"));
+  if (headings.length < 3) return null;
+  const nav = el("nav", { class: "outline-links", "aria-label": "本页目录" });
+  const outline = el("details", { class: "page-outline" },
+    el("summary", {}, icon("strata", 15), "本页目录", icon("chevron", 14)), nav);
+  if (window.matchMedia("(min-width: 1240px)").matches) outline.setAttribute("open", "");
+  for (const heading of headings) {
+    const title = heading.firstChild?.textContent?.trim();
+    if (!title) continue;
+    heading.tabIndex = -1;
+    const jump = el("button", { type: "button" }, title);
+    jump.addEventListener("click", () => {
+      if (!window.matchMedia("(min-width: 1240px)").matches) outline.removeAttribute("open");
+      heading.focus({ preventScroll: true });
+      heading.scrollIntoView({ block: "start" });
+    });
+    nav.append(jump);
+  }
+  return outline;
 }
 
 // 进不去的一页，要说清是「你没这个权限」，不是「这里没东西」。
@@ -262,6 +294,7 @@ export function shell(): void {
   if (!root) return;
   const page = pageFor(currentId());
   const d = cache;
+  const changedPage = d !== null && lastShellPage !== "" && page.id !== lastShellPage;
   // 换页才播进场；数据更新不播（见 app.ts quietRefresh 的 suppressEnter）。
   // 每次轮询都重播一遍进场，等于每 30 秒告诉用户"换了新页面"——那是噪音。
   const entering = d !== null && page.id !== lastShellPage && !enterAnimSuppressed();
@@ -313,11 +346,14 @@ export function shell(): void {
     main?.focus();
     main?.scrollIntoView({ block: "start" });
   });
+  const outline = page.id !== "overview" && page.id !== "system" ? pageOutline(col) : null;
+  const surface = el("div", { class: "page page-" + page.id }, col);
+  if (outline) { surface.classList.add("has-outline"); surface.append(outline); }
   const app = el("div", { class: "app studio-shell" },
     skip, sidebar(page, d), el("div", { class: "side-scrim" }),
     el("div", { class: "main" }, topbar(page, d),
       el("main", { class: "pagewrap", id: "main", tabindex: "-1" },
-        el("div", { class: "page page-" + page.id }, col))));
+        surface)));
   try {
     if (localStorage.getItem("anc.rail.min") === "1") app.classList.add("rail-min");
   } catch { /* 私密浏览使用默认展开侧栏。 */ }
@@ -325,6 +361,7 @@ export function shell(): void {
   app.append(mountDrawer(), mountPalette());
   root.replaceChildren(app);
   applyRailWidth();
+  if (changedPage) window.scrollTo(0, 0);
   const closeNavigation = (): void => {
     if (!app.classList.contains("nav-open")) return;
     app.classList.remove("nav-open");
