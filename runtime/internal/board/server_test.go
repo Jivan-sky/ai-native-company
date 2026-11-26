@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"image/png"
 	"io"
 	"net"
 	"net/http"
@@ -35,6 +36,21 @@ func get(t *testing.T, h http.Handler, path string) *httptest.ResponseRecorder {
 func newHandler(t *testing.T, name string) http.Handler {
 	t.Helper()
 	return (&Server{Vault: fixturePath(t, name), Now: func() time.Time { return fixedNow }}).Handler()
+}
+
+func TestBoardServesGuardianArtwork(t *testing.T) {
+	rec := get(t, newHandler(t, "domains"), "/anc-guardian.png")
+	if rec.Code != http.StatusOK || rec.Header().Get("Content-Type") != "image/png" {
+		t.Fatalf("guardian artwork: HTTP %d, %q", rec.Code, rec.Header().Get("Content-Type"))
+	}
+	art, err := png.Decode(rec.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, _, _, cornerAlpha := art.At(art.Bounds().Min.X, art.Bounds().Min.Y).RGBA()
+	if cornerAlpha != 0 {
+		t.Fatal("guardian background must let the board theme show through")
+	}
 }
 
 // /api/board 出的必须是**完整可吃**的投影：schema 在、项目在、副本落点在。

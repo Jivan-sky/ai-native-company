@@ -1,0 +1,82 @@
+/* Member/project catalog and its detail drawer. */
+.entity-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 268px), 1fr)); gap: 12px;
+}
+.entity-card {
+  display: grid; gap: 14px; min-width: 0; padding: 18px;
+  border: 1px solid var(--line); border-top-color: var(--line-3); border-radius: var(--radius);
+  background: var(--panel); color: var(--text); cursor: pointer;
+  transition: border-color .15s ease, background .15s ease;
+}
+.entity-card:hover { background: var(--hover); border-color: var(--line-3); }
+.entity-card.is-off { border-top-style: dashed; }
+.ec-head, .ec-run { display: flex; align-items: center; gap: 10px; }
+.avatar {
+  display: grid; place-items: center; flex: none; width: 38px; height: 38px;
+  border: 1px solid var(--line-2); border-radius: var(--radius);
+  background: var(--surface-inset); color: var(--text); font: 650 17px/1 var(--display);
+}
+.avatar.project { color: var(--blue); }
+.ec-id { min-width: 0; flex: 1; }
+.ec-id h3 { margin: 0; font: 650 16px/1.4 var(--display); }
+.ec-id p, .ec-line, .dnote { margin: 4px 0 0; color: var(--muted); font-size: 12px; }
+.ec-id h3, .ec-id p, .ec-line, .drow-main > * { overflow-wrap: anywhere; }
+.dot-sep { margin: 0 5px; color: var(--muted); }
+.ec-tags, .ec-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 9px; }
+.ec-state, .ec-tag {
+  display: inline-flex; align-items: center; padding: 2px 6px;
+  border: 1px solid var(--line); border-radius: 2px; color: var(--text-2); font-size: 12px;
+}
+.ec-tag.on { border-color: var(--line-3); background: var(--surface-inset); color: var(--text); }
+.ec-tag.muted, .ec-state.off { color: var(--muted); border-style: dashed; }
+.ec-foot { padding-top: 9px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+.ec-foot b { color: var(--text-2); }
+.ec-run { margin-inline-start: auto; gap: 6px; }
+.meter { display: grid; gap: 6px; padding-block: 8px; }
+.meter-head { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); }
+.meter-head b { color: var(--text); font-family: var(--mono); }
+.meter-note { margin: 0; color: var(--muted); font-size: 12px; }
+.track { height: 4px; background: var(--line); }
+.track i { display: block; height: 100%; background: var(--text-2); }
+.meter.over .track i { background: var(--red); }
+.meter.idle .track i { background: var(--line-3); }
+.subtabs {
+  display: flex; gap: 0; min-width: 0; margin: 0 0 20px;
+  border-bottom: 1px solid var(--line-2); overflow-x: auto; overscroll-behavior-inline: contain;
+}
+.subtab {
+  flex: 0 0 auto; display: grid; gap: 3px; align-content: end;
+  padding: 9px 18px 10px; border-bottom: 3px solid transparent;
+  color: var(--muted); text-decoration: none;
+}
+.subtab b { font-size: 14px; font-weight: 560; }
+.subtab small { color: var(--muted); font-size: 12px; }
+.subtab:hover { background: var(--hover); color: var(--text); }
+.subtab.active { border-bottom-color: var(--accent); color: var(--text); }
+.subtab.active b { font-weight: 700; }
+.subtab:focus-visible { outline-offset: -3px; }
+
+.drawer { width: min(76vw, 1060px); }
+.drawer header { padding: 21px clamp(16px, 3vw, 30px); }
+.drawer header h2 { font-size: 23px; }
+.drawer-body { padding: 18px clamp(16px, 3vw, 30px) 34px; }
+.drawer-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
+.dg-col { display: grid; gap: 18px; min-width: 0; }
+.dcard { border-top: 2px solid var(--line-2); padding: 12px 0; }
+.dcard h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; font: 650 16px/1.45 var(--display); }
+.dcard dl { display: grid; grid-template-columns: 6em minmax(0, 1fr); gap: 8px 12px; margin: 0; }
+.dcard dt, .drow-time { font-size: 12px; color: var(--muted); }
+.dcard dd { margin: 0; overflow-wrap: anywhere; }
+.dlist { display: grid; }
+.drow { display: flex; align-items: center; gap: 10px; padding: 9px 6px; border-bottom: 1px solid var(--line); color: var(--text); }
+.drow:hover { background: var(--hover); }
+.drow-main { min-width: 0; flex: 1; display: grid; gap: 2px; }
+.drow-main small { color: var(--muted); }
+.drow-time { flex: none; font-family: var(--mono); }
+
+@media (max-width: 800px) {
+  .drawer { width: min(100%, 640px); }
+  .drawer-grid { grid-template-columns: minmax(0, 1fr); }
+  .subtab { padding: 8px 12px; }
+  .subtab small { display: none; }
+}
