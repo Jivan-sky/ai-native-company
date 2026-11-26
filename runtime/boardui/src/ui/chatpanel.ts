@@ -5,19 +5,13 @@ import { el } from "../core/dom";
 // 它背后接的是 **ANC 自己的 super agent**（`/api/chat`，走闸、预算、限流、台账）。
 // 所以面板里能看见的不只是回答，还有：调了哪个工具、花了多少、为什么被拒。
 
-type Msg = { role: "user" | "agent"; text: string };
+const guardianName = "我的刀盾";
+const portrait = () => el("img", {
+  class: "guardian-portrait", src: "/anc-guardian.png", alt: "", draggable: "false",
+});
 
 let panelOpen = false;
 let token = "";
-let model = "";
-let messages: Msg[] = [];
-
-function bubble(m: Msg): HTMLElement {
-  return el("div", { class: "chat-msg " + m.role },
-    el("div", { class: "chat-role" }, m.role === "user" ? "我" : model || "ANC"),
-    el("div", { class: "chat-text" }, m.text),
-  );
-}
 
 async function ensureToken(): Promise<string> {
   if (token !== "") return token;
@@ -26,9 +20,8 @@ async function ensureToken(): Promise<string> {
     const body = await res.text();
     throw new Error(`拿不到会话票（HTTP ${res.status}）：${body.slice(0, 120)}`);
   }
-  const j = (await res.json()) as { token: string; model: string };
+  const j = (await res.json()) as { token: string };
   token = j.token;
-  model = j.model;
   return token;
 }
 
@@ -76,7 +69,7 @@ export function mountChatPanel(): void {
   if (document.getElementById("anc-chat")) return;
 
   const list = el("div", { class: "chat-list" });
-  const input = el("textarea", { class: "chat-input", rows: "2", placeholder: "问 ANC：现在有什么、谁在等、能不能做…" }) as HTMLTextAreaElement;
+  const input = el("textarea", { class: "chat-input", rows: "2", "aria-label": "给我的刀盾提问", placeholder: "问问当前看板…" }) as HTMLTextAreaElement;
   const sendBtn = el("button", { class: "chat-send" }, "发送") as HTMLButtonElement;
   // 空状态给三个能直接点的问题：对着空框发呆是最差的开始。
   const ask = (q: string): HTMLElement => {
@@ -90,24 +83,30 @@ export function mountChatPanel(): void {
       ask("现在有什么要我做？"),
       ask("谁在等谁？"),
       ask("这个项目的卡点在哪？")));
-  const panel = el("div", { class: "chat-panel", id: "anc-chat-panel" },
+  const status = el("span", { class: "chat-sub", role: "status" }, "ANC 看板助手");
+  const panel = el("div", { class: "chat-panel", id: "anc-chat-panel", role: "dialog", "aria-labelledby": "guardian-title" },
     el("div", { class: "chat-head" },
-      el("div", {},
-        el("span", {}, "和 ANC 说话"),
-        el("span", { class: "chat-sub" }, "它看得到当前这块看板的上下文")),
-      el("button", { class: "chat-close", title: "收起" }, "×"),
-    ),
+      el("div", { class: "guardian-identity" }, portrait(),
+        el("div", {}, el("strong", { id: "guardian-title" }, guardianName), status)),
+      el("button", { class: "chat-close", type: "button", "aria-label": "收起我的刀盾", title: "收起" }, "×")),
     empty, list,
     el("div", { class: "chat-compose" }, input, sendBtn),
-  ) as HTMLElement;
+  );
 
-  const launcher = el("button", { class: "chat-launcher", id: "anc-chat", title: "和 ANC 说话" }, "✦") as HTMLButtonElement;
+  const launcher = el("button", {
+    class: "chat-launcher guardian-launcher", id: "anc-chat", type: "button", title: "打开我的刀盾",
+    "aria-label": "打开我的刀盾", "aria-controls": "anc-chat-panel", "aria-expanded": "false",
+  }, el("span", { class: "guardian-figure" }, portrait()), el("span", { class: "guardian-tag" }, guardianName));
   document.body.append(launcher, panel);
 
   const toggle = (open: boolean): void => {
     panelOpen = open;
     panel.classList.toggle("open", open);
+    launcher.setAttribute("aria-expanded", String(open));
+    launcher.title = (open ? "收起" : "打开") + guardianName;
+    launcher.setAttribute("aria-label", launcher.title);
     if (open) input.focus();
+    else launcher.focus({ preventScroll: true });
   };
   // 悬浮球可以拖：它挡住右下角那块内容（在 1258×600 下压住「要我做」那行）。
   // 拖拽与点击要分开 —— 移动超过 4px 才算拖，否则还是"点一下打开面板"。
@@ -116,8 +115,10 @@ export function mountChatPanel(): void {
   const CHAT_POS = "anc.chat.pos";
   const clamp = (x: number, y: number): { x: number; y: number } => {
     const w = window.innerWidth, h = window.innerHeight;
-    const size = launcher.offsetWidth || 44;
-    return { x: Math.max(8, Math.min(w - size - 8, x)), y: Math.max(8, Math.min(h - size - 8, y)) };
+    return {
+      x: Math.max(8, Math.min(w - launcher.offsetWidth - 8, x)),
+      y: Math.max(8, Math.min(h - launcher.offsetHeight - 8, y)),
+    };
   };
   const place = (x: number, y: number): void => {
     const p = clamp(x, y);
@@ -130,7 +131,7 @@ export function mountChatPanel(): void {
     const raw = localStorage.getItem(CHAT_POS);
     if (raw) {
       const p = JSON.parse(raw) as { x: number; y: number };
-      if (typeof p.x === "number" && typeof p.y === "number") place(p.x, p.y);
+      if (Number.isFinite(p?.x) && Number.isFinite(p?.y)) place(p.x, p.y);
     }
   } catch { /* 隐私模式不记 */ }
   window.addEventListener("resize", () => {
@@ -138,71 +139,65 @@ export function mountChatPanel(): void {
     if (launcher.style.left !== "") place(r.left, r.top);
   });
 
-  let dragFrom: { x: number; y: number; lx: number; ly: number; moved: boolean } | null = null;
-  launcher.addEventListener("mousedown", (ev) => {
+  let drag: { id: number; x: number; y: number; startX: number; startY: number; moved: boolean } | null = null;
+  let suppressPointerClick = false;
+  launcher.addEventListener("pointerdown", (ev) => {
+    if (!ev.isPrimary || ev.button !== 0) return;
+    suppressPointerClick = false;
     const r = launcher.getBoundingClientRect();
-    dragFrom = { x: r.left, y: r.top, lx: ev.clientX, ly: ev.clientY, moved: false };
-    ev.preventDefault();
+    drag = { id: ev.pointerId, x: r.left, y: r.top, startX: ev.clientX, startY: ev.clientY, moved: false };
+    launcher.setPointerCapture(ev.pointerId);
   });
-  window.addEventListener("mousemove", (ev) => {
-    if (!dragFrom) return;
-    const dx = ev.clientX - dragFrom.lx, dy = ev.clientY - dragFrom.ly;
-    if (!dragFrom.moved && Math.abs(dx) + Math.abs(dy) < 4) return;
-    dragFrom.moved = true;
+  launcher.addEventListener("pointermove", (ev) => {
+    if (!drag || ev.pointerId !== drag.id) return;
+    const dx = ev.clientX - drag.startX, dy = ev.clientY - drag.startY;
+    if (!drag.moved && Math.abs(dx) + Math.abs(dy) < 4) return;
+    drag.moved = true;
     launcher.classList.add("dragging");
-    place(dragFrom.x + dx, dragFrom.y + dy);
+    place(drag.x + dx, drag.y + dy);
   });
-  window.addEventListener("mouseup", () => {
-    if (!dragFrom) return;
-    if (dragFrom.moved) {
+  launcher.addEventListener("pointerup", (ev) => {
+    if (drag?.id !== ev.pointerId) return;
+    if (drag.moved) {
+      suppressPointerClick = true;
       const r = launcher.getBoundingClientRect();
       try { localStorage.setItem(CHAT_POS, JSON.stringify({ x: Math.round(r.left), y: Math.round(r.top) })); } catch { /* 不记 */ }
     }
+    drag = null;
     launcher.classList.remove("dragging");
-    const wasMove = dragFrom.moved;
-    dragFrom = null;
-    // 拖完那一下不该顺手把面板打开/关掉。
-    if (wasMove) launcher.dataset.justDragged = "1";
-    else return;
   });
-  // 光晕跟鼠标：算出指针相对面板中心的角度，直接写给 --glow-ang。
-  // 同时给一个白色聚光点（--mx/--my），让"光"落在指针那一侧。
-  panel.addEventListener("mousemove", (ev) => {
-    const r = panel.getBoundingClientRect();
-    const x = ev.clientX - r.left, y = ev.clientY - r.top;
-    panel.style.setProperty("--mx", x + "px");
-    panel.style.setProperty("--my", y + "px");
-    if (!panel.classList.contains("streaming")) return;
-    const deg = (Math.atan2(y - r.height / 2, x - r.width / 2) * 180) / Math.PI + 90;
-    panel.style.setProperty("--glow-ang", Math.round(deg) + "deg");
-    panel.classList.add("pointer");
-  });
-  panel.addEventListener("mouseleave", () => {
-    panel.classList.remove("pointer");
-    panel.style.removeProperty("--glow-ang"); // 交还给 CSS 的自转动画
+  launcher.addEventListener("lostpointercapture", () => {
+    if (drag?.moved) place(drag.x, drag.y);
+    drag = null;
+    launcher.classList.remove("dragging");
   });
 
-  launcher.addEventListener("click", () => {
-    if (launcher.dataset.justDragged === "1") { delete launcher.dataset.justDragged; return; }
+  launcher.addEventListener("click", (ev) => {
+    if (suppressPointerClick && ev.detail > 0) { suppressPointerClick = false; return; }
     toggle(!panelOpen);
+  });
+  panel.addEventListener("keydown", (ev) => {
+    if (ev.key === "Escape" && !ev.isComposing) { ev.preventDefault(); toggle(false); }
   });
   (panel.querySelector(".chat-close") as HTMLElement).addEventListener("click", () => toggle(false));
 
+  let activeRequests = 0;
   const submit = async (): Promise<void> => {
     const text = input.value.trim();
     if (text === "") return;
     input.value = "";
     empty.remove();
-    messages.push({ role: "user", text });
-    list.append(bubble({ role: "user", text }));
-    const out = el("div", { class: "chat-text" }, "");
+    list.append(el("div", { class: "chat-msg user" }, el("div", { class: "chat-role" }, "我"), el("div", { class: "chat-text" }, text)));
+    const waiting = el("span", { class: "guardian-wait" }, "正在等待回复…");
+    const out = el("div", { class: "chat-text" }, waiting);
     const log = el("div", { class: "chat-tool" }, "");
     const meta = el("div", { class: "chat-meta" }, "");
-    const agent = el("div", { class: "chat-msg agent" },
-      el("div", { class: "chat-role" }, "ANC"), out, log, meta);
+    const agent = el("div", { class: "chat-msg agent", "aria-busy": "true" },
+      el("div", { class: "chat-role" }, guardianName), out, log, meta);
     list.append(agent);
     list.scrollTop = list.scrollHeight;
-    // 忙的时候亮彩虹光晕，闲下来就灭 —— 常亮的动效是噪音，不是信号。
+    activeRequests++;
+    status.textContent = "正在处理提问…";
     panel.classList.add("streaming");
     launcher.classList.add("busy");
     try {
@@ -210,14 +205,20 @@ export function mountChatPanel(): void {
     } catch (e) {
       out.textContent = "出错：" + (e instanceof Error ? e.message : String(e));
     } finally {
-      panel.classList.remove("streaming");
-      launcher.classList.remove("busy");
+      if (out.contains(waiting)) out.textContent = "本次没有返回回复正文。";
+      agent.setAttribute("aria-busy", "false");
+      activeRequests--;
+      if (activeRequests === 0) {
+        status.textContent = "ANC 看板助手";
+        panel.classList.remove("streaming");
+        launcher.classList.remove("busy");
+      }
     }
     list.scrollTop = list.scrollHeight;
   };
   sendBtn.addEventListener("click", () => void submit());
   input.addEventListener("keydown", (ev) => {
-    if (ev.key === "Enter" && !ev.shiftKey) { ev.preventDefault(); void submit(); }
+    if (ev.key === "Enter" && !ev.shiftKey && !ev.isComposing && ev.keyCode !== 229) { ev.preventDefault(); void submit(); }
   });
 }
 
