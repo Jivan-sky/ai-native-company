@@ -1,0 +1,84 @@
+/* 团队与角色页 */
+.roles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 12px 0; }
+.role-card {
+  text-align: left; padding: 12px; border: 1px solid var(--line-2); border-radius: var(--radius);
+  background: var(--panel); cursor: pointer; display: flex; flex-direction: column; gap: 6px;
+}
+.role-card b { font-size: 14px; }
+.role-card .note { font-size: 12px; color: var(--muted); line-height: 1.5; }
+.role-card.on { border-color: var(--accent); background: var(--accent-soft); }
+.role-card .badge {
+  align-self: flex-start; font-size: 11px; padding: 1px 6px; border-radius: 4px;
+  background: var(--accent); color: var(--on-accent);
+}
+table.matrix { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 8px; }
+table.matrix th, table.matrix td { padding: 8px 10px; border-bottom: 1px solid var(--line); text-align: left; }
+table.matrix th.c, table.matrix td.c { text-align: center; width: 96px; }
+table.matrix .yes { color: var(--accent); font-weight: 600; }
+table.matrix .no { color: var(--muted); }
+.gap-list { margin: 0; padding-left: 18px; font-size: 13px; color: var(--muted); line-height: 1.9; }
+
+/* 签发表单：六格两行，够用就行 —— 不追求好看，先让它能签 */
+.gform { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 10px 0; }
+.gfield { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--muted); }
+.gfield .gi {
+  font: inherit; font-size: 13px; padding: 7px 9px; border-radius: var(--radius-2);
+  border: 1px solid var(--line-2); background: var(--panel); color: var(--ink);
+}
+.gfield .gi:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+.gactions { display: flex; gap: 8px; }
+.gmsg { font-size: 12.5px; color: var(--muted); white-space: pre-line; margin-top: 8px; }
+
+/* 身份选择器：比自由输入框省事，也避免"我该填什么" */
+.by-select {
+  font: inherit; font-size: 13px; padding: 7px 9px; min-width: 260px;
+  border-radius: var(--radius-2); border: 1px solid var(--line-2);
+  background: var(--panel); color: var(--ink);
+}
+.by-select:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* 该你批 / 其他人在等：前者是这一页存在的理由，后者是背景 */
+.mine { border: 1px solid var(--accent-line); background: var(--accent-soft); border-radius: var(--radius); padding: 12px 14px; margin-bottom: 14px; }
+.mine-h, .others-h { display: flex; align-items: baseline; gap: 8px; margin: 0 0 10px; font-size: 15px; }
+.mine-h span:first-child { color: var(--accent); }
+.others-h { font-size: 14px; color: var(--muted); font-weight: 500; margin-top: 6px; }
+.banner.ok .next { margin: 6px 0 4px; font-size: 13.5px; }
+.banner.ok details summary { cursor: pointer; font-size: 12px; color: var(--muted); }
+/* 装配账：段名 / 字 / 条 / 依据。空段灰掉但不隐藏 —— "这段是空的"本身就是信息。 */
+table.cost { width: 100%; border-collapse: collapse; font-size: 13px; margin: 8px 0; }
+table.cost th, table.cost td { padding: 7px 10px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+table.cost th.n, table.cost td.n { text-align: right; width: 76px; font-variant-numeric: tabular-nums; }
+table.cost td.why { color: var(--muted); font-size: 12.5px; line-height: 1.6; }
+table.cost tr.zero td { color: var(--muted); }
+
+/* 悬浮球：能拖，且拖的时候要有"被抓住"的反馈 */
+.chat-launcher { cursor: grab; touch-action: none; }
+.chat-launcher.dragging { cursor: grabbing; transform: scale(1.06); transition: transform .1s ease; }
+/* 3 待批列表：横线台账，不是卡片堆。
+   字段名在左、值在右、行间一条线 —— 这是单据的读法，也是最快的扫读方式。 */
+.ledger { border-top: 1px solid var(--rule, var(--line-2)); }
+.ledger-row {
+  display: grid; grid-template-columns: 92px 1fr auto;
+  gap: 12px; align-items: baseline;
+  padding: 10px 2px; border-bottom: 1px solid var(--rule, var(--line-2));
+}
+.ledger-row .who { font-size: 12px; color: var(--muted); }
+.ledger-row .what { font-size: 13.5px; color: var(--ink); }
+.ledger-row .when { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.ledger-row.sign .what { font-weight: 600; }
+.ledger-row.sign .who { color: var(--seal); }
+
+/* 台账行下面挂的那张「单」：默认收起，点行才展开（附页式，不跳页） */
+.ledger-slip { display: none; padding: 4px 2px 14px; }
+.ledger-slip.open { display: block; }
+.ledger-row:hover { background: var(--hover); }
+.ledger-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+/* 签过的行：留章，不消失。红从"等你签"退成灰，因为它已经不是待办了。 */
+.ledger-row.signed { cursor: default; }
+.ledger-row.signed .who { color: var(--muted); font-weight: 500; }
+.ledger-row.signed .what { color: var(--ink-2, var(--muted)); }
+.ledger-row.signed .what::before {
+  content: "✓"; color: var(--accent); margin-right: 6px; font-weight: 700;
+}
+.ledger-row.signed:hover { background: transparent; }
