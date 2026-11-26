@@ -5,6 +5,7 @@ import { openMemberDrawer, openProjectDrawer } from "../org/drawers";
 import { domainSection, roleSection, routingSection } from "../org/sections";
 import { agentsForDomain, agentsForMember, agentsOf, botProject, botStateOf, domainLabel, hotProjectOf, memberAgentStats, memberTasks, periodState, roleTitle } from "../org/view";
 import { cannot, emptyNote, noBoard, statSection } from "../ui/blocks";
+import { emptyState } from "../ui/states";
 
 // 组织 —— 读者：管理者 / FDE。组织长什么样、边界在哪。
 export function renderOrg(d: Data): Kid[] {
@@ -41,8 +42,6 @@ export function renderDomains(d: Data): Kid[] {
   if (!v) return [noBoard(d)];
   return [
     domainSection(v),
-    section("这一页只答什么", "域是罗盘，不是项目清单",
-      emptyNote("项目、角色、授权各自另有页。这里只回答「一块业务是什么、谁在做、数据在哪」。")),
   ];
 }
 
@@ -118,12 +117,12 @@ export function renderMembers(d: Data): Kid[] {
     if (target !== undefined) setTimeout(() => openMemberDrawer(d, v, target), 0);
   }
   return [
-    me === undefined ? "" : section("我的卡片", "看板不做登录：这里只决定「以谁的视角看」，不改任何权限",
+    me === undefined ? "" : section("成员视角", "选择成员查看关联的 Agent 和任务",
       el("div", { class: "ec-tags" }, ...people.map((m) =>
         el("a", { class: "ec-tag" + (m === me ? " on" : ""), href: "#/members?who=" + encodeURIComponent(m.name) },
           dash(chipLabel(m))))),
-      el("div", { class: "entity-grid", style: "margin-top:12px" }, memberCard(d, v, me, "我的视角"))),
-    section("成员管理", "一人一张卡；点开看身份、名下 Agent 是否在线、在做什么、以及当前任务",
+      el("div", { class: "entity-grid selected-member" }, memberCard(d, v, me, "当前视角"))),
+    section("成员名册", people.length + " 位成员",
       people.length === 0
         ? emptyNote("还没有成员（members/ 为空）。")
         : el("div", { class: "entity-grid" }, ...people.map((m) => memberCard(d, v, m)))),
@@ -136,11 +135,8 @@ export function renderMembers(d: Data): Kid[] {
           el("span", { class: "dot gold" }),
           el("span", { class: "drow-main" }, el("b", {}, dash(a.name || a.slug)), el("small", {}, dash(a.description))),
           el("span", { class: "chip mono" }, "域 " + dash(a.domain)))))),
-    section("这一页怎么读", "关系是派生的，不是编的",
-      el("div", { class: "grid" },
-        card("人 → Agent", "两把尺子", [["同岗位", "agent.role = 成员岗位"], ["同业务域", "agent.domain ∈ 成员业务域"]]),
-        card("当前任务", "三个来源", [["热层", "进行中的 by / to 命中姓名"], ["时间线", "case 的 by / to 命中姓名"], ["待批", "队列里的 who / to 命中"]]),
-        card("没有的东西", "明确留白", [["交付进度", "没有进度真相源"]]))),
+    el("details", { class: "read-note" }, el("summary", {}, "成员、Agent 和任务如何关联"),
+      el("p", {}, "Agent 按共同岗位或业务域与成员关联。当前任务按姓名匹配热层和时间线的 by / to，以及待批队列的 who / to。")),
   ];
 }
 
@@ -202,19 +198,16 @@ export function renderProjects(d: Data): Kid[] {
       el("h3", {}, el("span", {}, title), el("span", { class: "hint" }, list.length + " 个")),
       el("div", { class: "entity-grid" }, ...list.map((p) => projectCard(d, v, p))));
   return [
-    section("全部项目", "在跑的在上；周期过了不等于做完了",
+    section("全部项目", v.projects.length + " 个项目",
       v.projects.length === 0
-        ? emptyNote("项目表还是空的（projects.md 没有数据行）—— 由 agent 从立项书抽取后填。")
+        ? emptyState("还没有登记的项目", "请先准备立项书。Agent 会提取项目名称、负责人和周期，录入组织资料库的 projects.md 后，项目就会出现在名册中。")
         : el("div", {},
             running.length === 0 ? "" : grp("在跑", running),
             pastDue.length === 0 ? "" : grp("周期已过", pastDue),
             el("p", { class: "quiet" },
               "「周期已过」只表示周期日期走完了 —— 可能做完了，也可能延期。",
               "真相源没有机器可读的完成态，所以这一页不写「已完成」。"))),
-    section("进度的口径", "两个数字不能混",
-      el("div", { class: "grid" },
-        card("周期时间消耗", "可推导", [["来源", "projects.md 的 period 原文"], ["算法", "起止日期之间消耗的比例"], ["含义", "只说明时间过去了多少"]]),
-        card("在办任务", "实时事实", [["来源", "热层的 task.project"], ["算法", "按项目名汇总，全量不受列表截断"], ["含义", "只说明还有几件没结，不是完成率"]]),
-        card("交付进度", "未提供", [["来源", "没有机器可读的进度字段"], ["处理", "不画百分比、不拿时间冒充"], ["缺口", "见 #36 / SPEC §13 Q15"]]))),
+    el("details", { class: "read-note" }, el("summary", {}, "项目进度如何计算"),
+      el("p", {}, "周期时间消耗按 projects.md 中的起止日期计算。在办任务按热层的 task.project 汇总。组织档案目前没有可读取的交付完成率。")),
   ];
 }

@@ -22,6 +22,7 @@ function timestamp(iso: string | undefined): HTMLElement {
 type Focus = {
   label: string; title: string; detail: string; tone?: "alert" | "quiet";
   action: string; href?: string; activate?: () => void;
+  facts?: { label: string; value: string }[];
 };
 
 function runtimeAvailable(r: RuntimeView | null): r is RuntimeView {
@@ -48,8 +49,11 @@ function focusOf(d: Data, role: Role, queue: number | null, failed: number | nul
     const contact = r.handlers?.length ? r.handlers.join("、") : "未配置";
     const down = r.gateway === "down";
     return { label: "运行告警", title: down ? "网关不可用" : "Bot 运行异常",
-      detail: `${down && !failed ? "网关探针未连接成功。" : `${failed} 个 Bot 受影响。`}报红联系人：${contact}。`,
-      tone: "alert", ...runtimeAction };
+      detail: down && !failed ? "网关探针未连接成功。" : `${failed} 个 Bot 受影响`,
+      facts: [
+        ...(down && r.gateway_why ? [{ label: "探针依据", value: r.gateway_why }] : []),
+        { label: "报红联系人", value: contact },
+      ], tone: "alert", ...runtimeAction };
   }
   if (queue !== null && queue > 0) return { label: "审批队列", title: `${queue} 件提案待审批`,
     detail: d.approvals?.pending[0]?.title || "打开队列查看提案内容与审批岗位。", ...approvalAction };
@@ -74,7 +78,9 @@ function focusPanel(focus: Focus): HTMLElement {
     el("div", { class: "ov-scene", "aria-hidden": "true" }),
     el("div", { class: "ov-hero-body" },
       el("div", { class: "ov-signal " + (focus.tone ?? "normal") }, focus.label),
-      el("h2", {}, focus.title), el("p", {}, focus.detail), action));
+      el("h2", {}, focus.title), el("p", {}, focus.detail), action),
+    focus.facts?.length ? el("dl", { class: "ov-hero-facts" },
+      ...focus.facts.map(fact => el("div", {}, el("dt", {}, fact.label), el("dd", {}, fact.value)))) : "");
 }
 
 function stat(label: string, count: number | null, glyph: string, metric?: string, emphasize = false): HTMLElement {
@@ -170,8 +176,8 @@ export function renderOverviewV2(d: Data): Kid[] {
   const focus = focusOf(d, role, queue, failed);
   const canSeeRuntime = allowed(role, "system");
   return [el("div", { class: "ov-workspace" },
-    el("header", { class: "ov-dateline" }, el("strong", {}, b?.company?.name || "组织"),
-      el("span", {}, "快照更新 ", timestamp(b?.generated_at))),
+    el("header", { class: "ov-dateline" }, el("strong", {}, icon("building", 15), b?.company?.name || "组织"),
+      el("span", {}, icon("clock", 13), "快照更新 ", timestamp(b?.generated_at))),
     el("div", { class: "ov-stage" }, focusPanel(focus),
       el("section", { class: "ov-register" }, el("h2", {}, "组织概况"),
         el("dl", {},
