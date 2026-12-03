@@ -192,27 +192,56 @@ ANC 负责打穿之后：把那一刀接回树干，长期跑下去。两者是�
 `SPEC.md` 是合并稿：工程实现层以 [`HA7CH/ai-native-company`](https://github.com/HA7CH/ai-native-company)
 （MIT，含生产环境落地经验）为骨架；组织模型、七连接件、可逆性三档与单一出口、判据，来自本仓库。
 
+## 开发规则
+
+1. 开工先写明怎样算完成，再核对受影响的入口。改组织模型或权限口径时先对照 [SPEC.md](./SPEC.md)，实现、测试和受影响的文档一起提交。
+2. 从 `main` 建 `feature/<主题>` 分支。改运行层时先用能复现问题的输入验证，再从 `runtime/` 运行 `bash dev/dev.sh test`。完整验证用 `bash dev/dev.sh all`。只改 README 或图片时，检查链接、图片路径和 GitHub 渲染结果即可。[运行层验证说明](./runtime/dev/README.md)
+3. 提交前用 `git diff --cached` 核对范围，检查差异和提交信息是否含有客户资料、凭据或本机私有路径。提交标题末尾附本地时间 `(YYYY-MM-DD HH:mm)`，正文写实际验证结果。验证通过后用 `git merge --no-ff` 合入 `main`，删除已合入的本地功能分支，经授权推送。
+
+### AI 开发提交记录
+
+AI 参与的代码、文档和合并提交，都在 Git 提交正文中记录**用户原始提示词、所用模型、模型版本**，末尾加 `Co-Authored-By`。按时间顺序保留直接影响这次改动的用户原话、标点和换行，敏感片段替换为 `[已脱敏]`。
+
+模型名称和版本从本次会话或 API 调用记录读取，可见的模型标识一并照录。版本未显示时填“未提供”。多个模型参与时分别注明版本和分工。下面用一次头像排版需求示范填写方式。
+
+```text
+用户原始提示词：
+把作者区的三张头像放在同一行。
+
+所用模型：GPT 6.2 Astra
+模型版本：6.2（模型标识：gpt-6.2-astra）
+验证结果：GitHub 渲染的作者表只有一行，三张头像均可加载。
+
+Co-Authored-By: GPT 6.2 Astra <noreply@anthropic.com>
+```
+
+提交后用 `git log -1 --format=%B` 回读原话、模型版本和署名。
+
 ---
 
 ## 作者
 
 <table>
 <tr>
-<td align="center" width="50%">
+<td align="center" valign="top" width="33%">
   <a href="https://github.com/Jivan-sky"><img src="https://github.com/Jivan-sky.png?size=160" width="96" alt="Jivan-sky"></a><br>
   <b><a href="https://github.com/Jivan-sky">@Jivan-sky</a></b><br>
   <sub>产品判断、口径拍板、现场验证</sub>
 </td>
-<td align="center" width="50%">
+<td align="center" valign="top" width="33%">
   <img src="./assets/dsh-avatar.jpg" width="96" height="96" style="border-radius:50%" alt="DeepSeek Harness"><br>
   <b>DeepSeek Harness</b><br>
   <sub>架构落地、运行层与看板实现</sub>
 </td>
+<td align="center" valign="top" width="33%">
+  <img src="./assets/codex-avatar.jpg" height="96" alt="Codex Q 版头像"><br>
+  <b>Codex</b><br>
+  <sub>看板界面、宠物交互与开发文档</sub>
+</td>
 </tr>
 </table>
 
-哪些不变量必须成立、什么算做完了、哪些先不做 —— 由第一作者拍。
-把它落成代码、测试与界面 —— 由第二作者执行。
+@Jivan-sky 决定产品取舍与验收口径。DeepSeek Harness 把这些决定落实到运行层、测试与看板。Codex 参与了看板界面和刀盾狗抚摸交互的迭代。
 
 ## License
 
