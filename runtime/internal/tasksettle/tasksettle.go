@@ -146,7 +146,7 @@ func Settle(st Store, vault, id string, o Opts) (Result, error) {
 		Project: t.Project,
 		Title:   title,
 		Detail:  detail(t, o.Note),
-		Refs:    cleanRefs(o.Refs),
+		Refs:    hot.MergeRefs(t.Refs, o.Refs),
 		// 治理判据 1/13：这条终态**凭什么**（任务实例 id）与**从哪来**（热层当前态）。
 		Basis:       "task:" + id,
 		DerivedFrom: []string{"hot:task:" + id},
@@ -226,16 +226,6 @@ func detail(t hot.State, extra string) string {
 		parts = append(parts, strings.Join(meta, " · "))
 	}
 	return strings.Join(parts, "\n")
-}
-
-func cleanRefs(in []string) []string {
-	var out []string
-	for _, r := range in {
-		if s := strings.TrimSpace(r); s != "" {
-			out = append(out, s)
-		}
-	}
-	return out
 }
 
 func firstNonEmpty(vals ...string) string {
