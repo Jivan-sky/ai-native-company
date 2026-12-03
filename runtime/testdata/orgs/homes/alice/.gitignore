@@ -1,0 +1,3 @@
+# Render tests use this existing workspace when the fixture tree is mounted read-only.
+*
+!.gitignore
