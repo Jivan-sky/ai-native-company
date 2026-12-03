@@ -6,12 +6,15 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
+	"time"
 )
 
 // 没有定义就不上屏；给了定义就按定义算。
 func TestMetricsEndpointUsesVaultDefinition(t *testing.T) {
 	v := t.TempDir()
-	s := &Server{Vault: v}
+	s := &Server{Vault: v, Now: func() time.Time {
+		return time.Date(2026, 11, 21, 10, 0, 0, 0, time.UTC)
+	}}
 
 	// ① 没有 metrics.md：一个数字都没有，且说明原因
 	rec := httptest.NewRecorder()

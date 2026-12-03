@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -111,6 +112,31 @@ func TestSettleTaskIsIdempotent(t *testing.T) {
 	}
 	if len(doc.Entries) != 1 {
 		t.Fatalf("重复结账不该追加第二条：%d", len(doc.Entries))
+	}
+}
+
+func TestSettleRetainsSubmittedEvidenceInReceipt(t *testing.T) {
+	for _, tt := range []struct {
+		name  string
+		extra []string
+		want  []string
+	}{
+		{"inherited", nil, []string{"domains.md:8"}},
+		{"supplemented", []string{" review.md:2 ", "domains.md:8"}, []string{"domains.md:8", "review.md:2"}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			vault := t.TempDir()
+			task := settledTask()
+			task.Refs = []string{"domains.md:8"}
+			st := &fakeSettleStore{m: map[string]hot.State{"t-1": task}}
+			if _, err := Settle(st, vault, "t-1", Opts{At: settleAt, Refs: tt.extra}); err != nil {
+				t.Fatal(err)
+			}
+			receipt, found, err := Receipt(vault, "t-1")
+			if err != nil || !found || !slices.Equal(receipt.Refs, tt.want) {
+				t.Fatalf("cold receipt refs = %v, found = %t, err = %v, want %v", receipt.Refs, found, err, tt.want)
+			}
+		})
 	}
 }
 
