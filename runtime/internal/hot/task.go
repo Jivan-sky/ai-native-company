@@ -324,7 +324,7 @@ func (st *Store) HandoffTask(id, who string, fence int64, to, note string, refs 
 	now := st.now().Format(time.RFC3339)
 	s.Hop++
 	s.Handoff = Handoff{From: who, To: to, Note: note, Refs: cleanRefs(refs), CrossDomain: crossDomain, At: now}
-	s.Refs = mergeRefs(s.Refs, refs)
+	s.Refs = MergeRefs(s.Refs, refs)
 	s.To = to
 	s.By = ""
 	s.AsOf = now
@@ -381,7 +381,7 @@ func (st *Store) SubmitTask(id, who string, fence int64, reviewer, accept, note 
 	now := st.now().Format(time.RFC3339)
 	self := strings.TrimSpace(s.By) == reviewer || s.Review.Self
 	s.Accept = accept
-	s.Refs = mergeRefs(s.Refs, refs)
+	s.Refs = MergeRefs(s.Refs, refs)
 	s.Review = Review{By: reviewer, Verdict: VerdictPending, Note: strings.TrimSpace(note), At: now, Self: self}
 	s.Stage = StageReview
 	s.Status = "review"
@@ -609,6 +609,7 @@ func cleanRefs(in []string) []string {
 	return out
 }
 
-func mergeRefs(old, add []string) []string {
+// MergeRefs 合并任务沿途留下的证据，保留首次出现的顺序。
+func MergeRefs(old, add []string) []string {
 	return cleanRefs(append(append([]string{}, old...), add...))
 }

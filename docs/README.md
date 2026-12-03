@@ -1,4 +1,8 @@
-# docs/ —— 实现视图（不是口径）
+# ANC 文档
+
+本项目的业务需求、架构、流程、接口和决策统一维护在 [SPEC](SPEC/README.md)。[决策账本](SPEC/library/DECISIONS.md)保存取舍与理由，[接入契约](SPEC/interfaces.md)指向可运行入口。
+
+## 上游实现视图
 
 这四份文档同步自上游 `HA7CH/ai-native-company` @ `410bc3b`（MIT）。它们**细化实现，不改口径**；与 `../SPEC.md` 冲突一律以 SPEC 为准。
 
@@ -9,4 +13,4 @@
 | `LIGHT-MVP.md` | 轻形态（云上唯一一份公司 vault + 一行接入）的 MVP 设计 |
 | `RESEARCH.md` | 立项调研：gateway 选型、品类对照、组织框架 gap 矩阵、IM 与 harness 实测 |
 
-**同步纪律**：口径只在 `../SPEC.md` 改；这四份是上游原文的副本，**不在这里手改**。上游有更新时整份重新同步，并在本文件与提交信息里记下新的上游 commit。
+上游有更新时整份同步这四份原文，并在本文件与提交信息里记下对应 commit。本项目自己的决定写入 [SPEC](SPEC/README.md)。
