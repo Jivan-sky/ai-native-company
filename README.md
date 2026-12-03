@@ -255,12 +255,12 @@ Co-Authored-By: GPT 6.2 Astra <noreply@anthropic.com>
 <td align="center" valign="top" width="33%">
   <img src="./assets/codex-avatar.jpg" height="96" alt="Codex Q 版头像"><br>
   <b>Codex</b><br>
-  <sub>看板界面、宠物交互与开发文档</sub>
+  <sub>架构评审、后端开发、跨宿主验证与看板交互</sub>
 </td>
 </tr>
 </table>
 
-@Jivan-sky 决定产品取舍与验收口径。DeepSeek Harness 把这些决定落实到运行层、测试与看板。Codex 参与了看板界面和刀盾狗抚摸交互的迭代。
+@Jivan-sky 决定产品取舍与验收口径。DeepSeek Harness 把这些决定落实到运行层、测试与看板。Codex 梳理后端接口与规格，修复了工单结账时丢失证据引用的问题，并实测了 Claude Code 领单、Codex 复核的协作流程。
 
 ## License
 
