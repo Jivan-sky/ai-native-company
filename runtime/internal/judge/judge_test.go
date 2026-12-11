@@ -205,3 +205,40 @@ func TestMatch(t *testing.T) {
 		}
 	}
 }
+
+// 判据表带署名与版本；diff 只比"判据"这一层，删/改能被看见（议题 #40）。
+func TestLoadFileAndDiffRules(t *testing.T) {
+	dir := t.TempDir()
+	oldP := filepath.Join(dir, "old.json")
+	newP := filepath.Join(dir, "new.json")
+	os.WriteFile(oldP, []byte(`{"schema":"anc.judge/v1","version":"1","author":"alice","signed_by":"bob",
+	  "rules":[
+	    {"id":"r1","scope":"session","level":"info","title":"一","say":"一","when":[]},
+	    {"id":"r2","scope":"session","level":"warn","title":"二","say":"二","when":[]}
+	  ]}`), 0o644)
+	os.WriteFile(newP, []byte(`{"schema":"anc.judge/v1","version":"2","author":"alice","signed_by":"bob",
+	  "rules":[
+	    {"id":"r1","scope":"session","level":"info","title":"一","say":"一","when":[]},
+	    {"id":"r2","scope":"session","level":"warn","title":"二","say":"说法变了","when":[]},
+	    {"id":"r3","scope":"session","level":"info","title":"三","say":"三","when":[]}
+	  ]}`), 0o644)
+
+	f, err := LoadFile(newP)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if f.Version != "2" || f.Author != "alice" || f.SignedBy != "bob" {
+		t.Fatalf("元信息没读到：%+v", f)
+	}
+	o, _ := LoadFile(oldP)
+	d := DiffRules(o, f)
+	if len(d.Added) != 1 || d.Added[0] != "r3" {
+		t.Fatalf("新增该是 r3：%+v", d)
+	}
+	if len(d.Changed) != 1 || d.Changed[0] != "r2" {
+		t.Fatalf("改动该是 r2：%+v", d)
+	}
+	if d.Same != 1 {
+		t.Fatalf("相同该是 1：%+v", d)
+	}
+}
