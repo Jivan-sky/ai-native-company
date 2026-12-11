@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"anc/internal/apply"
+	orgpkg "anc/internal/org"
 	"anc/internal/queryexec"
 )
 
@@ -709,6 +710,34 @@ func cmdDoctor(args []string) int {
 		cs = append(cs, check{"代理环境", true, "未设置"})
 	}
 	// 网络
+	// 出站白名单（议题 #6）：客户在 company.md 声明了哪些目的地，就逐条测哪些。
+	// 没声明 = 明确说"没声明"，不替客户猜要连什么。
+	if target != "" {
+		if o, oerr := orgpkg.Load(target); oerr == nil {
+			out := o.Company.Access.Outbound
+			if len(out) == 0 {
+				cs = append(cs, check{"出站白名单", true, "未声明（access.outbound 空）—— 只按平台 API 测连通；要连客户系统就在 company.md 里列出来"})
+			} else {
+				cs = append(cs, check{"出站白名单", true, fmt.Sprintf("%d 条（company.md 的 access.outbound）", len(out))})
+				if !*skipNet {
+					for _, dest := range out {
+						if !orgpkg.ValidOutbound(dest) {
+							cs = append(cs, check{"出站白名单条目", false, dest + " —— 写法不合法（只认 host[:port]），见 anc org check"})
+							continue
+						}
+						addr := orgpkg.OutboundAddr(dest)
+						conn, err := net.DialTimeout("tcp", addr, 4*time.Second)
+						if err != nil {
+							cs = append(cs, check{"连通 " + dest, false, addr + " —— " + err.Error()})
+						} else {
+							conn.Close()
+							cs = append(cs, check{"连通 " + dest, true, addr})
+						}
+					}
+				}
+			}
+		}
+	}
 	if !*skipNet {
 		for _, h := range []struct{ name, addr string }{
 			{"飞书 open API", "open.feishu.cn:443"},
