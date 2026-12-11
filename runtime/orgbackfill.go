@@ -24,6 +24,7 @@ const orgBackfillUsage = `anc org backfill-openid <vault> [--apply] [--base <URL
 回填进 members/<名>/persona.md（只回填占位符 ou_<名> 或空值）。
 
   --apply     真落盘（默认只打印计划）；落盘前备份 persona.md
+  --to-local  写进本机层 local/open_ids.tsv（不进 git）—— 议题 #18 选项 c 的正路
   --base      飞书开放平台地址（默认 https://open.feishu.cn；测试用）
 
 secret 从环境变量取，键名与渲染同一支（render.FeishuSecretKey）：
@@ -37,6 +38,7 @@ func cmdOrgBackfillOpenID(args []string) int {
 	apply := fs.Bool("apply", false, "真落盘（默认 dry-run）")
 	base := fs.String("base", "", "飞书开放平台地址")
 	asJSON := fs.Bool("json", false, "输出 JSON")
+	toLocal := fs.Bool("to-local", false, "写进本机层 local/open_ids.tsv（不进 git），不改 persona")
 	fa, pos := splitArgs(args, map[string]bool{"apply": true, "json": true})
 	if err := fs.Parse(fa); err != nil {
 		return 2
@@ -93,7 +95,13 @@ func cmdOrgBackfillOpenID(args []string) int {
 		}
 		r.New, r.AppName = newID, appName
 		if *apply {
-			if aerr := org.ApplyOpenID(vault, org.BackfillItem{Member: it.Member, NewOpen: newID}, now); aerr != nil {
+			var aerr error
+			if *toLocal {
+				aerr = org.AppendLocalID(vault, it.Member, newID)
+			} else {
+				aerr = org.ApplyOpenID(vault, org.BackfillItem{Member: it.Member, NewOpen: newID}, now)
+			}
+			if aerr != nil {
 				r.Err = "写不进去：" + aerr.Error()
 				failed++
 				rows = append(rows, r)
