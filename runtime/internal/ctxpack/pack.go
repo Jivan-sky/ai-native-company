@@ -308,6 +308,12 @@ func Assemble(o *org.Org, vault, who, onBehalf, ask string, now time.Time, tasks
 	// 他要的是那一块业务的那一行，不是「这份上下文还答不了什么」那张清单。
 	if ask == "" {
 		out.Gaps = contextGaps(out, tasks, pick)
+		// 议题 #70（选项 A）：跨域在**检索/看板**这一侧放开，在**上下文**这一侧收紧。
+		// 两条尺子并存本身没错（推送面 vs 拉取面），但必须在 gaps 里说清 ——
+		// 否则人会以为"搜得到 = 上下文里也有"，反过来又会以为"上下文没有 = 我看不到"。
+		if note := crossDomainGap(o, subj); note != "" {
+			out.Gaps = append([]string{note}, out.Gaps...)
+		}
 	}
 	return out, false
 }
@@ -585,4 +591,33 @@ func SafeToken(s string) string {
 		s = string(r[:64]) + "…"
 	}
 	return s
+}
+
+// crossDomainGap 说明「检索能搜到、上下文不装」这条边界（议题 #70 选项 A）。
+//
+// 只在真的存在"别人的域"时才说：一个公司只有一个域时提这句只会是噪音。
+func crossDomainGap(o *org.Org, subj org.Identity) string {
+	if subj.Kind != org.KindMember {
+		return ""
+	}
+	v, ok := o.ResolveMemberViewer(subj.Ref)
+	if !ok || !v.AllDomains {
+		return ""
+	}
+	own := map[string]bool{}
+	for _, d := range subj.Domains {
+		own[d] = true
+	}
+	var other []string
+	for _, d := range o.Domains {
+		if !own[d.Slug] {
+			other = append(other, d.Slug)
+		}
+	}
+	if len(other) == 0 {
+		return ""
+	}
+	return "跨域：你在**检索 / 看板**里能看到全部域（access.cross_domain=visible 或管理员），" +
+		"但**这份上下文只装你自己的域**（members 表里你名下的 domains）—— 要别域的数据，" +
+		"走「找谁」接头或跨域 grant（议题 #52）。其它域：" + capList(other)
 }
