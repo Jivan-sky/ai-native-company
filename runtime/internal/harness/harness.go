@@ -390,24 +390,25 @@ func ruleFunc(rule string) (func(string) string, error) {
 		}, nil
 	case RuleDashWrappedSlug:
 		return func(s string) string {
-			var b strings.Builder
-			b.Grow(len(s) + 4)
-			b.WriteString("--")
+			// 先转义，再去掉首尾的 '-'，最后才包 '--'。
+			// 实测（2026-12-11，`/Users/shijiwen/C/codex_workspace` 这条真路径）：
+			// DSH 的目录名是 `--Users-…--`，而"先包再转义"会多出一个 '-' 变成 `---Users-…--`
+			// —— 于是"读不到"，账被静默归零。
+			var body strings.Builder
 			prevDash := false
 			for _, r := range s {
 				switch {
 				case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9', r == '_', r == '-':
-					b.WriteRune(r)
+					body.WriteRune(r)
 					prevDash = false
 				default:
 					if !prevDash {
-						b.WriteByte('-')
+						body.WriteByte('-')
 						prevDash = true
 					}
 				}
 			}
-			b.WriteString("--")
-			return b.String()
+			return "--" + strings.Trim(body.String(), "-") + "--"
 		}, nil
 	case RuleFixed:
 		// 目录与工作目录无关：不是「推不出来」，是这家根本不按工作目录分层。
