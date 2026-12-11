@@ -30,6 +30,11 @@ func ScopeFor(o *org.Org, who string) (Scope, *Refusal) {
 	}
 	id, ok := o.Identity(who)
 	if !ok {
+		// 已停用 vs 不存在：同一句"没有这个人"会让离职的人以为自己消失了，
+		// 也会让运维去查"是不是写错名字"。两种情形分开说。
+		if m, found := o.Member(who); found && m.Disabled {
+			return Scope{}, &Refusal{Reason: "这个成员已停用 —— 停用是离职回收的第一道闸，拒绝出站查资料"}
+		}
 		return Scope{}, &Refusal{
 			Reason: "我们公司没有这个人 —— 身份不许自报：who 必须能在 members/ 或 agents.md 里解出来",
 		}
