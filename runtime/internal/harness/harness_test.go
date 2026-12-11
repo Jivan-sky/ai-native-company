@@ -238,3 +238,20 @@ func TestValidateRejectsDuplicateAgentType(t *testing.T) {
 		t.Error("agent_types 里有个空字符串，却过了 —— 空串会把「没写类型」的槽也认走")
 	}
 }
+
+// 真路径实测（2026-12-11）：`/Users/x/C/w` 的 DSH 目录是 `--Users-x-C-w--`，
+// 不是 `---Users-x-C-w--` —— 开头那个 '/' 由外层 `--` 吃掉。
+func TestSlugDashWrappedStripsEdges(t *testing.T) {
+	got, err := Slug(RuleDashWrappedSlug, "/Users/shijiwen/C/codex_workspace")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != "--Users-shijiwen-C-codex_workspace--" {
+		t.Fatalf("拿到 %q", got)
+	}
+	// 磁盘路径没有前导分隔符时保持不变
+	got2, _ := Slug(RuleDashWrappedSlug, "D:\\AI-BPO")
+	if got2 != "--D-AI-BPO--" {
+		t.Fatalf("Windows 路径变了：%q", got2)
+	}
+}
