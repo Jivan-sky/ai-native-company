@@ -101,7 +101,13 @@ func agentAllowFrom(o *org.Org, a org.Agent) []string {
 	if d, ok := o.Domain(a.Domain); ok {
 		for _, m := range o.Enabled() {
 			if m.Role == d.Who {
-				add(m.Feishu.OpenID)
+				// 本机层优先（议题 #18 选项 c）：open_id 是个人标识，真相源不该存。
+				// 两者都没有时保持原样（空）—— 不给猜测。
+				if id, _ := o.ResolveOpenID(m.Name); id != "" {
+					add(id)
+				} else {
+					add(m.Feishu.OpenID)
+				}
 			}
 		}
 	}
@@ -408,7 +414,13 @@ func allowFrom(o *org.Org, m org.Member) []string {
 		seen[s] = true
 		out = append(out, s)
 	}
-	add(m.Feishu.OpenID)
+	// 本机层优先（议题 #18 选项 c）：open_id 是个人标识，真相源不该存。
+	// 两者都没有时保持原样（空）—— 不给猜测。
+	if id, _ := o.ResolveOpenID(m.Name); id != "" {
+		add(id)
+	} else {
+		add(m.Feishu.OpenID)
+	}
 	for _, s := range m.Feishu.ExtraAllowFrom {
 		add(s)
 	}
