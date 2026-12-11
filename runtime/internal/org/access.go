@@ -18,6 +18,57 @@ const (
 type AccessRules struct {
 	// CrossDomain 空串合法 —— 它是「没写」，不是「写错」。
 	CrossDomain string
+	// Outbound 是「这台机器允许连出去的目的地」（议题 #6）。
+	//
+	// 空 = **没声明**，不是「全放开」：ANC 不替客户猜要连哪些系统。
+	// 写法：`host` 或 `host:port`（带端口就按端口，不带默认 443）。
+	// 它只用于体检与审计口径；真正的拦截在网关/主机防火墙那一层，不在 ANC 里。
+	Outbound []string
+}
+
+// OutboundAddr 把一条声明补成可拨号地址：没写端口补 443。
+func OutboundAddr(s string) string {
+	v := strings.TrimSpace(s)
+	if v == "" {
+		return ""
+	}
+	if strings.Contains(v, ":") {
+		return v
+	}
+	return v + ":443"
+}
+
+// ValidOutbound 判一条声明是不是「host[:port]」形状。
+//
+// 刻意不接受 scheme / 路径 / 空格：它是**目的地**，不是 URL。
+// 写成 `https://x.com/api` 会让人以为"只放行这个路径"，而 TCP 层根本拦不到路径。
+func ValidOutbound(s string) bool {
+	v := strings.TrimSpace(s)
+	if v == "" || strings.ContainsAny(v, "/ 	?#@") {
+		return false
+	}
+	host := v
+	if i := strings.LastIndex(v, ":"); i >= 0 {
+		host = v[:i]
+		port := v[i+1:]
+		if port == "" {
+			return false
+		}
+		for _, r := range port {
+			if r < '0' || r > '9' {
+				return false
+			}
+		}
+	}
+	if host == "" {
+		return false
+	}
+	for _, r := range host {
+		if !(r == '.' || r == '-' || r == '_' || r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9') {
+			return false
+		}
+	}
+	return true
 }
 
 // ValidCrossDomain 判一个取值认不认识。
