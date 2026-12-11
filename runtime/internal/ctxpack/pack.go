@@ -232,6 +232,9 @@ func Assemble(o *org.Org, vault, who, onBehalf, ask string, now time.Time, tasks
 	subj, ok := o.Identity(who)
 	if !ok {
 		reason := "我们公司没有这个人 —— 身份不许自报：who 必须能在 members/ 或 agents.md 里解出来"
+		if m, found := o.Member(who); found && m.Disabled {
+			reason = "这个成员已停用 —— 停用后不再装配上下文（历史仍在 timeline / grants 里）"
+		}
 		return Out{
 			Refused: &Refusal{Reason: reason},
 			At:      now.Format(time.RFC3339),
