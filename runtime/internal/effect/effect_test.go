@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 // copyFixture 拷一份 testdata 里的 vault —— org.Load 对结构要求严，
@@ -96,5 +97,27 @@ func TestComputeDeclaresWhatItCannotMeasure(t *testing.T) {
 		if !strings.Contains(joined, want) {
 			t.Errorf("Unknown 里该说明「%s」算不出来，拿到：%s", want, joined)
 		}
+	}
+}
+
+// 陈旧 = 部署超过 30 天且没有任何岗位声明使用；只标记，不删。
+func TestComputeMarksStaleButDoesNotDelete(t *testing.T) {
+	v := t.TempDir()
+	old := time.Now().AddDate(0, 0, -60).Format(time.RFC3339)
+	write(t, v, "roles/devbot/persona.md", "---\nrole: devbot\ntitle: 开发\nskills: []\n---\n\n## 职责\n- 写码\n")
+	write(t, v, "experiences/exp-old.md", "---\nid: exp-old\ntitle: 老经验\nstatus: deployed\nscope: x\nversion: 1\nat: "+old+"\n---\n\n# 老经验\n\n旧说法\n")
+	rep, err := Compute(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rep.Skills) != 1 || !rep.Skills[0].Stale {
+		t.Fatalf("60 天且无人采纳该标陈旧：%+v", rep.Skills)
+	}
+	if rep.Skills[0].Days < 59 {
+		t.Fatalf("天数该算出来：%+v", rep.Skills[0])
+	}
+	// 仍留在池子里：标记不等于删除
+	if len(rep.Skills) != 1 {
+		t.Fatal("陈旧条目不该被移出报告")
 	}
 }
