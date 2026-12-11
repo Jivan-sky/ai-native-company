@@ -167,13 +167,23 @@ func cmdTrail(args []string) int {
 	// **它只出结论，不拦任何事、不改退出码** —— 判错了的代价应该只是多一行话。
 	rules := judge.Builtin()
 	rulesWhy := fmt.Sprintf("内置 %d 条", len(rules))
+	// 结论要能回指「哪一版判据算的」（议题 #40）：版本 / 作者 / 签名人进输出。
+	rulesVersion, rulesAuthor := "builtin", ""
 	if *rulesFile != "" {
-		loaded, err := judge.Load(*rulesFile)
+		loaded, err := judge.LoadFile(*rulesFile)
 		if err != nil {
 			fmt.Fprintf(os.Stderr, "错误: %v\n", err)
 			return 2
 		}
-		rules, rulesWhy = loaded, *rulesFile
+		rules = loaded.Rules
+		rulesVersion, rulesAuthor = loaded.Version, loaded.Author
+		rulesWhy = *rulesFile
+		if loaded.Version != "" {
+			rulesWhy += " v" + loaded.Version
+		}
+		if loaded.Author != "" {
+			rulesWhy += "（" + loaded.Author + "）"
+		}
 	}
 	usedRoots := make([]familyRoot, 0, len(rootCache))
 	for _, r := range rootCache {
@@ -206,10 +216,12 @@ func cmdTrail(args []string) int {
 			"claude_home": home,
 			"claude_why":  homeWhy,
 			// 这一次真正用到的每一家 + 各自的根 —— 混编的组织里不止一家。
-			"records":  rootsJSON(usedRoots),
-			"rules":    rulesWhy,
-			"sessions": items,
-			"totals":   totals(all),
+			"records":       rootsJSON(usedRoots),
+			"rules":         rulesWhy,
+			"rules_version": rulesVersion,
+			"rules_author":  rulesAuthor,
+			"sessions":      items,
+			"totals":        totals(all),
 		}
 		enc := json.NewEncoder(os.Stdout)
 		enc.SetIndent("", "  ")

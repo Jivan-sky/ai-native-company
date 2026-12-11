@@ -130,6 +130,10 @@ func main() {
 	case "notify":
 		os.Exit(cmdNotify(args))
 	case "trail":
+		// args 已经不含 "trail" 本身：args[0] 才是子命令
+		if len(args) > 0 && args[0] == "rules" {
+			os.Exit(cmdTrailRules(args[1:]))
+		}
 		os.Exit(cmdTrail(args))
 	case "audit":
 		os.Exit(cmdAudit(args))
