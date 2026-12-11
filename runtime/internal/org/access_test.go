@@ -198,3 +198,25 @@ func TestCrossDomainInvalidValueIsFatal(t *testing.T) {
 	}
 	t.Fatalf("应当报 company.access.cross_domain.invalid，实际 %v", ids)
 }
+
+// 出站白名单只认 host[:port]；写成 URL 会被拒（TCP 层拦不到路径）。
+func TestValidOutbound(t *testing.T) {
+	ok := []string{"api.customer.com", "10.0.0.8:8080", "erp.example.cn"}
+	bad := []string{"https://api.customer.com", "api.customer.com/api", "api customer.com", ":443", "api.customer.com:"}
+	for _, s := range ok {
+		if !ValidOutbound(s) {
+			t.Errorf("%q 该合法", s)
+		}
+	}
+	for _, s := range bad {
+		if ValidOutbound(s) {
+			t.Errorf("%q 不该合法", s)
+		}
+	}
+	if got := OutboundAddr("api.customer.com"); got != "api.customer.com:443" {
+		t.Errorf("没写端口该补 443，拿到 %q", got)
+	}
+	if got := OutboundAddr("10.0.0.8:8080"); got != "10.0.0.8:8080" {
+		t.Errorf("写了端口不该动，拿到 %q", got)
+	}
+}
