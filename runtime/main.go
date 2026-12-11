@@ -219,6 +219,9 @@ func main() {
 		if len(args) > 0 && args[0] == "backfill-openid" {
 			os.Exit(cmdOrgBackfillOpenID(args[1:]))
 		}
+		if len(args) > 0 && args[0] == "offboard" {
+			os.Exit(cmdOrgOffboard(args[1:]))
+		}
 		fmt.Fprint(os.Stderr, renderUsage)
 		fmt.Fprint(os.Stderr, boardUsage)
 		fmt.Fprint(os.Stderr, orgWhoUsage)
