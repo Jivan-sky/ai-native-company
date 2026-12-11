@@ -267,13 +267,30 @@ func parse(path, raw string) Page {
 	return p
 }
 
-// parseList 认 `[a, b]` 与单值两种写法。
+// parseList 认 `[a, b]`、`"a"`、`"[[a]]"` 三种写法。
+//
+// 顺序很要紧：先剥引号再剥方括号 —— 反过来的话 `"[[2026-10-03]]"` 因为以引号开头，
+// 方括号剥不掉，回写时就变成 `[[[2026-10-03]]]`（真踩过）。
 func parseList(v string) []string {
 	v = strings.TrimSpace(v)
+	if strings.HasPrefix(v, `"`) || strings.HasPrefix(v, "'") {
+		v = strings.Trim(v, `"'`)
+		return nonEmpty([]string{v})
+	}
 	v = strings.Trim(v, "[]")
 	var out []string
 	for _, s := range strings.Split(v, ",") {
 		if s = strings.Trim(strings.TrimSpace(s), `"'`); s != "" {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+func nonEmpty(in []string) []string {
+	var out []string
+	for _, s := range in {
+		if s = strings.TrimSpace(s); s != "" {
 			out = append(out, s)
 		}
 	}
@@ -317,7 +334,12 @@ func renderFrontmatter(p Page, by string, now time.Time) string {
 	b.WriteString("---\n")
 	b.WriteString("title: " + p.Title + "\n")
 	if len(p.Sources) > 0 {
-		b.WriteString("source: [" + strings.Join(p.Sources, ", ") + "]\n")
+		// 每个来源都加引号：wikilink 里有 `[]`，不加引号回写会把 YAML 弄坏
+		quoted := make([]string, 0, len(p.Sources))
+		for _, s := range p.Sources {
+			quoted = append(quoted, `"`+s+`"`)
+		}
+		b.WriteString("source: [" + strings.Join(quoted, ", ") + "]\n")
 	}
 	b.WriteString("version: " + strconv.Itoa(p.Version+1) + "\n")
 	b.WriteString("reviewed_at: " + now.Format(time.RFC3339) + "\n")
