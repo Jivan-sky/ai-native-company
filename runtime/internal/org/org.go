@@ -300,6 +300,9 @@ func Load(root string) (*Org, error) {
 	if c.Access.CrossDomain, err = cd.Str("access.cross_domain"); err != nil {
 		return nil, err
 	}
+	if c.Access.Outbound, err = cd.StrList("access.outbound"); err != nil {
+		return nil, err
+	}
 	if c.SyncIntervalMin, err = cd.Int("sync_interval_min"); err != nil {
 		return nil, err
 	}
@@ -635,6 +638,14 @@ func (o *Org) Validate(p *Policy) *Report {
 		rep.Add(p.Issue("company.display.invalid", companyFile,
 			"display=%q 不认识：cc-connect 只吃 %s（不写 = 出厂默认 %s）",
 			o.Company.Display, strings.Join(DisplayModes, " / "), DisplayQuiet))
+	}
+	// 出站白名单：形状不对只告警（它不是权限判定，是体检清单）。
+	for _, dest := range o.Company.Access.Outbound {
+		if !ValidOutbound(dest) {
+			rep.Add(p.Issue("company.access.outbound.invalid", companyFile,
+				"access.outbound 里的 %q 只认 host 或 host:port（不要 scheme / 路径 / 空格）"+
+					"—— 写成 URL 会让人以为按路径放行，TCP 层拦不到路径", dest))
+		}
 	}
 	// 跨域可见性写错会静默改变「谁能看到什么」—— 权限口径不许猜。
 	if !ValidCrossDomain(o.Company.Access.CrossDomain) {
