@@ -43,7 +43,7 @@ func Audit(vault string) ([]Finding, error) {
 	}
 	var out []Finding
 	for _, e := range ents {
-		if !e.IsDir() {
+		if !e.IsDir() || skipDir(e.Name()) {
 			continue
 		}
 		name := e.Name()
@@ -78,6 +78,12 @@ func Format(fs []Finding) []string {
 		out = append(out, fmt.Sprintf("%s: %s —— %s", f.Skill, f.Key, f.Why))
 	}
 	return out
+}
+
+// skipDir：`skills/_drafts/` 是蒸馏草稿区（`anc distill draft` 的落点），不是技能。
+// 它没有 SKILL.md 是**设计如此**，不该被格式契约判成"装不上"。
+func skipDir(name string) bool {
+	return strings.HasPrefix(name, "_") || strings.HasPrefix(name, ".")
 }
 
 func frontmatterLines(doc string) []string {
@@ -126,7 +132,7 @@ func Contract(vault string) ([]Finding, error) {
 	}
 	var out []Finding
 	for _, e := range ents {
-		if !e.IsDir() {
+		if !e.IsDir() || skipDir(e.Name()) {
 			continue
 		}
 		name := e.Name()

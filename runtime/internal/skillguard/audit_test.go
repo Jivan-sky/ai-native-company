@@ -112,3 +112,40 @@ func TestContractChecksFormat(t *testing.T) {
 		}
 	}
 }
+
+// `_drafts/` 是草稿区，不是技能 —— 没有 SKILL.md 是对的，不该报。
+func TestAuditSkipsDraftDir(t *testing.T) {
+	v := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(v, "skills", "_drafts"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(v, "skills", "_drafts", "x.md"), []byte("# 草稿\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	writeSkill(t, v, "real", "---\nname: real\ndescription: 真技能\n---\n\n正文\n")
+	for _, fs := range [][]Finding{mustContract(t, v), mustAudit(t, v)} {
+		for _, f := range fs {
+			if f.Skill == "_drafts" {
+				t.Fatalf("草稿区不该被报：%+v", f)
+			}
+		}
+	}
+}
+
+func mustContract(t *testing.T, v string) []Finding {
+	t.Helper()
+	fs, err := Contract(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return fs
+}
+
+func mustAudit(t *testing.T, v string) []Finding {
+	t.Helper()
+	fs, err := Audit(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return fs
+}
