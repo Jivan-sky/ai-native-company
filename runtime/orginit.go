@@ -108,6 +108,18 @@ func cmdOrgInit(args []string) int {
 		"{{ANC_VERSION}}": version,
 	}
 	written := 0
+	// writeRaw 写"不是模板"的本机层文件（open_ids / .gitignore）：内容原样、权限可控。
+	writeRaw := func(dst, content string, mode os.FileMode) error {
+		p := filepath.Join(abs, filepath.FromSlash(dst))
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			return err
+		}
+		if err := os.WriteFile(p, []byte(content), mode); err != nil {
+			return err
+		}
+		written++
+		return nil
+	}
 	write := func(src, dst string, vars map[string]string) error {
 		raw, err := tpl.Read(src)
 		if err != nil {
@@ -178,11 +190,25 @@ func cmdOrgInit(args []string) int {
 			"{{MEMBER_DISPLAY}}": displayName(n),
 			"{{MEMBER_ROLE}}":    role,
 			"{{APP_ID}}":         "cli_" + *id + "_" + n,
-			"{{OPEN_ID}}":        "ou_" + n,
 		}); err != nil {
 			fmt.Fprintf(os.Stderr, "错误：%v\n", err)
 			return 1
 		}
+	}
+	// 个人标识写本机层（议题 #18 选项 c）：不进 git，渲染时读它得到 allow_from。
+	var ids strings.Builder
+	ids.WriteString("# 本机层：open_id → 成员（不进 git；SPEC §2.3 / 议题 #18）\n")
+	ids.WriteString("# 占位符 ou_<成员名> 必须换成真值（发 /whoami 给 bot 可以拿），或跑 anc org backfill-openid --to-local\n")
+	for _, n := range names {
+		ids.WriteString(n + "\tou_" + n + "\n")
+	}
+	if err := writeRaw("local/open_ids.tsv", ids.String(), 0o600); err != nil {
+		fmt.Fprintf(os.Stderr, "错误：%v\n", err)
+		return 1
+	}
+	if err := writeRaw(".gitignore", "local/\n", 0o644); err != nil {
+		fmt.Fprintf(os.Stderr, "错误：%v\n", err)
+		return 1
 	}
 	for _, d := range dirs {
 		if err := write("data-dir-CLAUDE.md.tmpl", d+"/CLAUDE.md",
@@ -238,8 +264,9 @@ func cmdOrgInit(args []string) int {
 		}
 	}
 	fmt.Println("   下一步（骨架不是成品）：")
-	fmt.Println("   1) members/*/persona.md 里的 app_id / open_id 是**占位符**，换成真实的；")
-	fmt.Println("      发 /whoami 给 bot 可以拿 open_id。不换就连不上、也认不出谁在说话。")
+	fmt.Println("   1) members/*/persona.md 里的 app_id 是**占位符**，换成真实的；")
+	fmt.Println("      open_id 不在 persona 里 —— 写 local/open_ids.tsv（本机层，不进 git）。")
+	fmt.Println("      发 /whoami 给 bot 可以拿 open_id；或用 anc org backfill-openid --to-local 自动填。")
 	fmt.Println("   2) roles/*/persona.md 的 allowed_tools 是故意留空的，所以校验现在是红的：")
 	fmt.Println("      实测 dontAsk 下没预授权的工具会被自动拒绝，空着 = bot 连得上却干不了活。")
 	fmt.Println("      填上这个角色真正需要的工具名，红档才会消，anc render 也才会放行。")

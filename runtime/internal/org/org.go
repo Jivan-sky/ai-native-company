@@ -676,15 +676,21 @@ func (o *Org) Validate(p *Policy) *Report {
 		if m.Role == "devbot" && !m.Disabled {
 			devbots++
 		}
-		if m.Feishu.OpenID == "" {
+		// open_id 可以住在两个地方：本机层（首选）或 persona（迁移期兜底）。
+		// 两处都没有才是"缺"——只看 persona 会把新骨架全判红（议题 #18）。
+		if _, from := o.ResolveOpenID(m.Name); from == "" {
 			rep.Add(p.Issue("member.feishu.open_id.missing", where,
-				"缺 feishu.open_id（渲染 allow_from 用；发 /whoami 给 bot 可取）"))
-		} else if !reOpenID.MatchString(m.Feishu.OpenID) {
-			rep.Add(p.Issue("member.feishu.open_id.format", where, "feishu.open_id=%q 不符合 ^ou_", m.Feishu.OpenID))
-		} else if prev, dup := seenOpenID[m.Feishu.OpenID]; dup {
-			rep.Add(p.Issue("member.feishu.open_id.duplicate", where, "feishu.open_id 与 members/%s 重复", prev))
-		} else {
-			seenOpenID[m.Feishu.OpenID] = m.Name
+				"缺 open_id：写在本机层 local/open_ids.tsv（首选）或 feishu.open_id（旧法）；发 /whoami 给 bot 可取"))
+		} else if personaID := strings.TrimSpace(m.Feishu.OpenID); personaID != "" {
+			// 形状与重复只看**真写在 persona 里**的值：本机层为空值时也要判重复，
+			// 否则三个人都空着会互相判"重复"（新骨架全是空，第一天就红）
+			if !reOpenID.MatchString(personaID) {
+				rep.Add(p.Issue("member.feishu.open_id.format", where, "feishu.open_id=%q 不符合 ^ou_", personaID))
+			} else if prev, dup := seenOpenID[personaID]; dup {
+				rep.Add(p.Issue("member.feishu.open_id.duplicate", where, "feishu.open_id 与 members/%s 重复", prev))
+			} else {
+				seenOpenID[personaID] = m.Name
+			}
 		}
 		if m.Feishu.AppID == "" {
 			rep.Add(p.Issue("member.feishu.app_id.missing", where, "缺 feishu.app_id"))

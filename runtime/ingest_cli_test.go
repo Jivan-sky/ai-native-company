@@ -107,7 +107,14 @@ func newMemberPersona(t *testing.T, vault, name, appID, openID string) string {
 	p = swapLine(t, p, "name", name)
 	p = swapLine(t, p, "display_name", name)
 	p = swapLine(t, p, "app_id", appID)
-	p = swapLine(t, p, "open_id", openID)
+	// 2026-12-11 起模板不再往 persona 写 open_id（议题 #18：个人标识放本机层）。
+	// 用例仍需要一个"带 open_id 的成员"来测 ingest，所以这里**没有就插一行**，
+	// 有就替换 —— 不依赖模板长什么样。
+	if strings.Contains(p, "\n  open_id:") || strings.Contains(p, "\n  open_id ") {
+		p = swapLine(t, p, "open_id", openID)
+	} else {
+		p = strings.Replace(p, "  app_id: "+appID, "  app_id: "+appID+"\n  open_id: "+openID, 1)
+	}
 	return p
 }
 
