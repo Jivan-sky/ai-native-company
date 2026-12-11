@@ -44,6 +44,11 @@ type SkillEffect struct {
 	At        string   `json:"deployed_at,omitempty"`
 	AdoptedBy []string `json:"adopted_by,omitempty"` // 哪些岗位在 roles/*.md 的 skills 里声明了它
 	Adopted   int      `json:"adopted"`
+	// Days 是部署至今多少天；未知（时间读不懂）时为 -1。
+	Days int `json:"days_since_deploy"`
+	// Stale = 超过阈值且**没有任何岗位声明使用**。
+	// 只标记，不自动删 —— 删一条已生效的经验是不可逆动作，要人确认（retire 需 --by/--why）。
+	Stale bool `json:"stale,omitempty"`
 }
 
 // Report 是一次效果盘点。
@@ -137,7 +142,10 @@ func Compute(vault string) (Report, error) {
 		if e.Status != exp.StatusDeployed {
 			continue
 		}
-		se := SkillEffect{ID: e.ID, Title: e.Title, Version: e.Version, At: e.At}
+		se := SkillEffect{ID: e.ID, Title: e.Title, Version: e.Version, At: e.At, Days: -1}
+		if t, terr := time.Parse(time.RFC3339, strings.TrimSpace(e.At)); terr == nil {
+			se.Days = int(time.Since(t).Hours() / 24)
+		}
 		for name, skillsList := range roleSkills {
 			for _, sname := range skillsList {
 				if strings.EqualFold(strings.TrimSpace(sname), e.ID) {
@@ -148,6 +156,9 @@ func Compute(vault string) (Report, error) {
 		}
 		sort.Strings(se.AdoptedBy)
 		se.Adopted = len(se.AdoptedBy)
+		if se.Adopted == 0 && se.Days >= 30 {
+			se.Stale = true
+		}
 		rep.Skills = append(rep.Skills, se)
 	}
 	if len(rep.Skills) == 0 {
@@ -161,6 +172,16 @@ func Compute(vault string) (Report, error) {
 		}
 		if zero > 0 {
 			rep.Unknown = append(rep.Unknown, "有 "+itoa(zero)+" 条已部署经验没有任何岗位声明使用 —— 可能是没人知道，也可能是没用")
+		}
+		// 陈旧是**标记**，不是删除动作：删一条已生效的经验不可逆，要人确认
+		stale := 0
+		for _, s := range rep.Skills {
+			if s.Stale {
+				stale++
+			}
+		}
+		if stale > 0 {
+			rep.Unknown = append(rep.Unknown, "有 "+itoa(stale)+" 条已部署经验超过 30 天且无人声明使用 —— 标陈旧，**不自动删**；要退役跑 anc experience retire（需 --by/--why）")
 		}
 	}
 
