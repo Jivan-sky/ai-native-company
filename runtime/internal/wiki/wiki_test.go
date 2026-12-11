@@ -123,3 +123,20 @@ func TestScanSkipsUnderscoreNav(t *testing.T) {
 		t.Fatalf("导航文件不该算页：%+v", pages)
 	}
 }
+
+// 来源是 wikilink（`"[[2026-10-03]]"`）时必须原样保住，不能写成 `[[[...]]]`。
+func TestCompactPreservesWikilinkSource(t *testing.T) {
+	v := t.TempDir()
+	writePage(t, v, "10-knowledge/w.md", "---\ntitle: 主题\nsource: \"[[2026-10-03]]\"\nreviewed_at: 2026-12-01T00:00:00Z\n---\n\n正文\n")
+	pg, err := Compact(v, "10-knowledge/w.md", "结论\n\n来源：[[2026-10-03]]", "bob", now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(pg.Sources) != 1 || pg.Sources[0] != "[[2026-10-03]]" {
+		t.Fatalf("来源被改坏了：%+v", pg.Sources)
+	}
+	raw, _ := os.ReadFile(filepath.Join(v, "10-knowledge/w.md"))
+	if strings.Contains(string(raw), "[[[") {
+		t.Fatalf("回写出了三重括号：\n%s", raw)
+	}
+}
