@@ -65,6 +65,11 @@ func (o *Org) Identity(ref string) (Identity, bool) {
 		return Identity{}, false
 	}
 	if m, ok := o.Member(ref); ok {
+		// 已停用（离职）的成员**解不出身份**：停用若还能拿到上下文，「离职」就只是改了个字段。
+		// 历史仍可查（timeline / grants 都在），但"现在能做事"的主体不再包含他。
+		if m.Disabled {
+			return Identity{}, false
+		}
 		return identityOfMember(m), true
 	}
 	if a, ok := o.Agent(ref); ok {
