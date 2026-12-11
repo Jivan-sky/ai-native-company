@@ -1178,6 +1178,8 @@ func cmdEnvelopeServe(args []string) int {
 		fmt.Fprintf(os.Stderr, "错误：监听 %s 失败：%v\n", *addr, err)
 		return 1
 	}
+	// 3000 并发同时连进来时，默认 accept 队列会溢出（内核回 RST，客户端看到 refused）。
+	raiseBacklog(ln, 4096)
 	if ok, why := checkBindAddr(ln.Addr(), *insecureBind); !ok {
 		_ = ln.Close()
 		fmt.Fprintf(os.Stderr, "错误：%s\n", why)
