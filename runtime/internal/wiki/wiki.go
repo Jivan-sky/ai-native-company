@@ -77,8 +77,9 @@ func Scan(vault string, now time.Time) ([]Issue, []Page, error) {
 				return nil
 			}
 			// 目录说明文件不是 wiki 页：CLAUDE.md 是路由表、README 是给人看的口
+			// 以下不算 wiki 页：索引、目录说明、以及 `_` 开头的导航文件（_MOC / _索引…）
 			if !strings.HasSuffix(d.Name(), ".md") || d.Name() == IndexFile ||
-				d.Name() == "CLAUDE.md" || d.Name() == "README.md" {
+				d.Name() == "CLAUDE.md" || d.Name() == "README.md" || strings.HasPrefix(d.Name(), "_") {
 				return nil
 			}
 			raw, rerr := os.ReadFile(p)
