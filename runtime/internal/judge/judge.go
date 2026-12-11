@@ -161,6 +161,34 @@ func Builtin() []Rule {
 }
 
 // Load 从文件读一份判据表（整份替换内置的，不合并 —— 合并会让「现在到底在用哪套」说不清）。
+// File 是判据文件本体：规则 + 这份数据的**署名与版本**。
+//
+// 为什么要这三个字段（议题 #40）：判据一旦能随便换，"结论是哪一版算出来的"就说不清。
+// 版本进输出、作者进输出、diff 能比 —— 这三样齐了，换判据才是一次可回溯的动作。
+type File struct {
+	Schema   string `json:"schema"`
+	Version  string `json:"version,omitempty"`   // 人写的版本号（如 2026-12-11.1）；空 = 没标
+	Author   string `json:"author,omitempty"`    // 谁写的这份判据表
+	SignedBy string `json:"signed_by,omitempty"` // 谁批的（客户侧责任人）
+	Rules    []Rule `json:"rules"`
+}
+
+// LoadFile 读整份文件（含署名与版本）。Load 是它的薄包装，保持旧签名不变。
+func LoadFile(path string) (File, error) {
+	b, err := os.ReadFile(path)
+	if err != nil {
+		return File{}, err
+	}
+	var f File
+	if err := json.Unmarshal(b, &f); err != nil {
+		return File{}, fmt.Errorf("判据文件 %s 解析不了：%w", path, err)
+	}
+	if len(f.Rules) == 0 {
+		return File{}, fmt.Errorf("判据文件 %s 里没有 rules", path)
+	}
+	return f, nil
+}
+
 func Load(path string) ([]Rule, error) {
 	b, err := os.ReadFile(path)
 	if err != nil {
@@ -513,4 +541,54 @@ func short(id string) string {
 		return id[:8]
 	}
 	return id
+}
+
+// Diff 比较两份判据表：按 id 对齐，给出 added / removed / changed。
+//
+// 为什么要有它（议题 #40）：换判据最常见的失败是"悄悄少了一条"——
+// 客户以为还在查，其实那条已经没了。diff 让"这次换了什么"能被看见。
+type RuleDiff struct {
+	Added   []string `json:"added,omitempty"`
+	Removed []string `json:"removed,omitempty"`
+	Changed []string `json:"changed,omitempty"`
+	Same    int      `json:"same"`
+}
+
+// DiffRules 只比 id 与"结论话术 + 条件"这两处；标题/作者这类元信息变化不算判据变化。
+func DiffRules(old, new File) RuleDiff {
+	idx := func(rs []Rule) map[string]Rule {
+		m := map[string]Rule{}
+		for _, r := range rs {
+			m[r.ID] = r
+		}
+		return m
+	}
+	o, n := idx(old.Rules), idx(new.Rules)
+	var d RuleDiff
+	for id, nr := range n {
+		or, ok := o[id]
+		if !ok {
+			d.Added = append(d.Added, id)
+			continue
+		}
+		if or.Level != nr.Level || or.Say != nr.Say || or.NoEvidenceOk != nr.NoEvidenceOk || len(or.When) != len(nr.When) {
+			d.Changed = append(d.Changed, id)
+			continue
+		}
+		d.Same++
+	}
+	for id := range o {
+		if _, ok := n[id]; !ok {
+			d.Removed = append(d.Removed, id)
+		}
+	}
+	sort.Strings(d.Added)
+	sort.Strings(d.Removed)
+	sort.Strings(d.Changed)
+	return d
+}
+
+// Empty 判两份表在"判据"这一层没有差别。
+func (d RuleDiff) Empty() bool {
+	return len(d.Added) == 0 && len(d.Removed) == 0 && len(d.Changed) == 0
 }
