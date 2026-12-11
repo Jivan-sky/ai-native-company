@@ -126,6 +126,29 @@
 **实测锚点**：两台机器用同一 `app_id` 都报 `platform ready`，但事件只到其中一台（议题 #49 记录）。
 `platform ready` 只证明 gateway 自己起来了，**不证明它收得到消息**。
 
+## 2.0.0 open_id 放哪：本机层（议题 #18 选项 c）
+
+SPEC §2.3 要求真相源只存岗位与职责、不存个人标识；但 `allow_from` 渲染时必须知道
+"谁可以跟这个 bot 说话"。两条都要满足，只有一条路：**标识放本机层**。
+
+```
+<vault>/local/open_ids.tsv     # 一行一条：alice<TAB>ou_xxx；不进 git
+```
+
+优先级：**本机层 > `members/*/persona.md` 的 `feishu.open_id`**（迁移期两处并存是允许的）。
+
+三条配套：
+
+1. **指纹**：`InputsHash` 加 `v9` 与 `local-ids|<digest>` —— 改了映射就会触发重渲染，
+   否则漂移检测漏一处（这正是选项 (c) 的代价）。
+2. **迁移路径**：`anc org backfill-openid <vault> --apply --to-local` 把 owner 的 open_id
+   直接写进本机层，**不改 persona**。
+3. **回读**：`org.ResolveOpenID(member)` 返回 `(id, 来源)`，来源是 `local` / `persona`。
+
+**仍未做**：`anc org init` 生成的新库里 persona 仍带占位 `ou_<名字>`。
+新库要满足"真相源里搜不到 open_id"，得把模板改成只写本机层 —— 这一步没做，
+所以这条 issue 不关闭，余项写在下面。
+
 ## 2.0.1 技能文件的格式契约（议题 #72）
 
 宿主发现一条技能只看得到两样东西：**目录名**与**frontmatter**。所以契约只有三条：

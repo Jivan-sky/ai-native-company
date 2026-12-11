@@ -751,7 +751,8 @@ func (o *Org) Validate(p *Policy) *Report {
 // InputsHash 是「重渲染判据」的输入指纹：org 树 + 本机层输入。
 func (o *Org) InputsHash(h Host) string {
 	var b strings.Builder
-	b.WriteString("v8\n") // v8：业务 agent 表加 role / app_id(Q23 已拍)（v7 是 agents.md 与 host-agent-home 进场）
+	b.WriteString("v9\n") // v9：本机层 open_ids 进指纹（议题 #18 选项 c）；改了映射必须触发重渲染
+	fmt.Fprintf(&b, "local-ids|%s\n", LocalIDsDigest(o.Root))
 	fmt.Fprintf(&b, "host|%s|%s|%s\n", h.VaultRoot, h.HomesRoot, h.DataDir)
 	for _, slug := range sortedMapKeys(h.AgentHomes) {
 		fmt.Fprintf(&b, "host-agent-home|%s|%s\n", slug, h.AgentHomes[slug])
