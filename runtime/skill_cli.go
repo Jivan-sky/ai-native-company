@@ -12,12 +12,14 @@ import (
 	"os"
 
 	"anc/internal/exp"
+	"anc/internal/skillguard"
 )
 
 const skillUsage = `anc skill —— 技能目录（拉取式，不推送）
   anc skill list  --vault D [--json]              # 全部已部署技能
   anc skill check --vault D --for WHO [--json]    # 只看「上次看过之后」新增或有变化的
   anc skill seen  --vault D --for WHO             # 把当前的都标记为已看过
+  anc skill audit --vault D                       # 查越界：skill 不许声明工具/权限
 
 纪律：**不要自己采纳**。看完之后问你的用户："有新技能 X，要不要用？"
 采纳 = 人改真相源里的 skills 列，不是 agent 自己改。
@@ -82,6 +84,30 @@ func cmdSkill(args []string) int {
 		if len(miss) > 0 {
 			fmt.Printf("\n! 有 %d 条账本说已部署、盘上却没有：%v\n", len(miss), miss)
 		}
+	case "audit":
+		fs, aerr := skillguard.Audit(*vault)
+		if aerr != nil {
+			fmt.Fprintf(os.Stderr, "错误：%v\n", aerr)
+			return 1
+		}
+		if *asJSON {
+			b, _ := json.MarshalIndent(fs, "", "  ")
+			fmt.Println(string(b))
+		} else if len(fs) == 0 {
+			fmt.Println("✅ 没有 skill 越界：它们没有声明工具 / 权限 / 沙箱")
+		} else {
+			fmt.Printf("❌ %d 处越界（skill 只能写「怎么做」，不能写「能用什么」）：\n", len(fs))
+			for _, line := range skillguard.Format(fs) {
+				fmt.Println("   " + line)
+			}
+		}
+		if msg := skillguard.OldLayoutIssue(*vault); msg != "" {
+			fmt.Println("! " + msg)
+		}
+		if len(fs) > 0 {
+			return 1
+		}
+		return 0
 	case "seen":
 		if *for_ == "" {
 			fmt.Fprintln(os.Stderr, "错误：seen 要写 --for（谁看的）")
