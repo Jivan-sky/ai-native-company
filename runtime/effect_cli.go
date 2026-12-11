@@ -68,7 +68,11 @@ func cmdEffect(args []string) int {
 		if s.Adopted > 0 {
 			adopt = "被 " + itoaSmall(s.Adopted) + " 个岗位采纳：" + joinSmall(s.AdoptedBy, "、")
 		}
-		fmt.Printf("    %-28s v%-2d %s\n", s.ID, s.Version, adopt)
+		staleMark := ""
+		if s.Stale {
+			staleMark = "  ← 陈旧（" + itoaSmall(s.Days) + " 天无人用，待退役）"
+		}
+		fmt.Printf("    %-28s v%-2d %s%s\n", s.ID, s.Version, adopt, staleMark)
 	}
 	if len(rep.Unknown) > 0 {
 		fmt.Println("  算不出来的（这一版就是这么定的）：")
