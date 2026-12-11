@@ -85,26 +85,41 @@ func cmdSkill(args []string) int {
 			fmt.Printf("\n! 有 %d 条账本说已部署、盘上却没有：%v\n", len(miss), miss)
 		}
 	case "audit":
-		fs, aerr := skillguard.Audit(*vault)
+		perm, aerr := skillguard.Audit(*vault)
 		if aerr != nil {
 			fmt.Fprintf(os.Stderr, "错误：%v\n", aerr)
 			return 1
 		}
+		contract, cerr := skillguard.Contract(*vault)
+		if cerr != nil {
+			fmt.Fprintf(os.Stderr, "错误：%v\n", cerr)
+			return 1
+		}
 		if *asJSON {
-			b, _ := json.MarshalIndent(fs, "", "  ")
+			b, _ := json.MarshalIndent(map[string]any{"permission": perm, "contract": contract}, "", "  ")
 			fmt.Println(string(b))
-		} else if len(fs) == 0 {
-			fmt.Println("✅ 没有 skill 越界：它们没有声明工具 / 权限 / 沙箱")
 		} else {
-			fmt.Printf("❌ %d 处越界（skill 只能写「怎么做」，不能写「能用什么」）：\n", len(fs))
-			for _, line := range skillguard.Format(fs) {
-				fmt.Println("   " + line)
+			if len(perm) == 0 {
+				fmt.Println("✅ 权限边界干净：没有 skill 声明工具 / 权限 / 沙箱")
+			} else {
+				fmt.Printf("❌ %d 处越界（skill 只能写「怎么做」，不能写「能用什么」）：\n", len(perm))
+				for _, line := range skillguard.Format(perm) {
+					fmt.Println("   " + line)
+				}
+			}
+			if len(contract) == 0 {
+				fmt.Println("✅ 格式契约齐：目录名 = name、description 非空、有 frontmatter")
+			} else {
+				fmt.Printf("⚠️ %d 处格式问题（文件在但装不上）：\n", len(contract))
+				for _, line := range skillguard.Format(contract) {
+					fmt.Println("   " + line)
+				}
 			}
 		}
 		if msg := skillguard.OldLayoutIssue(*vault); msg != "" {
 			fmt.Println("! " + msg)
 		}
-		if len(fs) > 0 {
+		if len(perm) > 0 {
 			return 1
 		}
 		return 0
