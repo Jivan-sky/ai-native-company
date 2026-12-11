@@ -77,7 +77,7 @@ var skeletonDirs = []string{
 	"20-ops",
 	"30-delivery",
 	"roles",
-	"50-skills",
+	"skills",
 	"company",
 }
 
