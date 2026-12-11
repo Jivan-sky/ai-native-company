@@ -145,9 +145,12 @@ SPEC §2.3 要求真相源只存岗位与职责、不存个人标识；但 `allo
    直接写进本机层，**不改 persona**。
 3. **回读**：`org.ResolveOpenID(member)` 返回 `(id, 来源)`，来源是 `local` / `persona`。
 
-**仍未做**：`anc org init` 生成的新库里 persona 仍带占位 `ou_<名字>`。
-新库要满足"真相源里搜不到 open_id"，得把模板改成只写本机层 —— 这一步没做，
-所以这条 issue 不关闭，余项写在下面。
+**新库口径**：`anc org init` 不再往 persona 写 `open_id`（模板已改），
+改为在 `local/open_ids.tsv` 写占位、并生成 `.gitignore`（内容 `local/`）。
+所以新库的真相源里**搜不到任何 `open_id`**，而 `allow_from` 由本机层渲染得出。
+
+迁移老库：把 `members/*/persona.md` 的 `feishu.open_id` 挪进 `local/open_ids.tsv` 即可，
+不要一次全改 —— 两处并存时本机层优先。
 
 ## 2.0.1 技能文件的格式契约（议题 #72）
 
