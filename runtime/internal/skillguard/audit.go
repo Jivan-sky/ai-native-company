@@ -107,3 +107,66 @@ func OldLayoutIssue(vault string) string {
 	}
 	return "旧骨架的 skills 在 50-skills/，但装配读的是 skills/ —— 把 50-skills 改名为 skills（内容不用动）"
 }
+
+// Contract 检查技能文件的**格式契约**（议题 #72）：
+//
+//	skills/<id>/SKILL.md 必须以 frontmatter 开头
+//	里面必须有 name（且等于目录名）与 description（非空）
+//
+// 宿主发现只能靠这两样：目录名定位、name/description 决定"要不要加载"。
+// 缺了它们，文件还在但"装不上"——这正是最难查的一类。
+func Contract(vault string) ([]Finding, error) {
+	base := filepath.Join(vault, "skills")
+	ents, err := os.ReadDir(base)
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	var out []Finding
+	for _, e := range ents {
+		if !e.IsDir() {
+			continue
+		}
+		name := e.Name()
+		b, err := os.ReadFile(filepath.Join(base, name, "SKILL.md"))
+		if err != nil {
+			out = append(out, Finding{Skill: name, Key: "SKILL.md", Why: "目录在但没有 SKILL.md —— 宿主按目录名找这个文件，缺了就等于不存在"})
+			continue
+		}
+		lines := frontmatterLines(string(b))
+		if lines == nil {
+			out = append(out, Finding{Skill: name, Key: "frontmatter", Why: "没有 frontmatter —— 宿主读不到 name/description，装不上"})
+			continue
+		}
+		var gotName, gotDesc string
+		for _, line := range lines {
+			k, v, ok := strings.Cut(line, ":")
+			if !ok {
+				continue
+			}
+			switch strings.ToLower(strings.TrimSpace(k)) {
+			case "name":
+				gotName = strings.Trim(strings.TrimSpace(v), `"'`)
+			case "description":
+				gotDesc = strings.TrimSpace(v)
+			}
+		}
+		if gotName == "" {
+			out = append(out, Finding{Skill: name, Key: "name", Why: "frontmatter 里没有 name"})
+		} else if gotName != name {
+			out = append(out, Finding{Skill: name, Key: "name", Why: "name=" + gotName + " 与目录名不一致 —— 宿主按哪个找都会有一边找不到"})
+		}
+		if gotDesc == "" {
+			out = append(out, Finding{Skill: name, Key: "description", Why: "description 为空 —— 宿主靠它决定要不要加载"})
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		if out[i].Skill != out[j].Skill {
+			return out[i].Skill < out[j].Skill
+		}
+		return out[i].Key < out[j].Key
+	})
+	return out, nil
+}

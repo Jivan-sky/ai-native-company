@@ -79,3 +79,36 @@ func TestOldLayoutIssue(t *testing.T) {
 		t.Fatalf("两个都在时不该提示（不猜哪个该用）：%q", msg)
 	}
 }
+
+// 格式契约：目录名 = name，description 非空，必须有 frontmatter（议题 #72）。
+func TestContractChecksFormat(t *testing.T) {
+	v := t.TempDir()
+	writeSkill(t, v, "good", "---\nname: good\ndescription: 正常\n---\n\n正文\n")
+	writeSkill(t, v, "noname", "---\ndescription: 有描述没名字\n---\n\n正文\n")
+	writeSkill(t, v, "mismatch", "---\nname: other\ndescription: 名字对不上\n---\n\n正文\n")
+	writeSkill(t, v, "nodesc", "---\nname: nodesc\ndescription:\n---\n\n正文\n")
+	writeSkill(t, v, "nofm", "# 没有 frontmatter\n")
+
+	fs, err := Contract(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	keys := map[string]string{}
+	for _, f := range fs {
+		keys[f.Skill] = keys[f.Skill] + f.Key + ","
+	}
+	if _, bad := keys["good"]; bad {
+		t.Fatalf("good 不该报：%+v", fs)
+	}
+	for _, want := range []string{"noname:name", "mismatch:name", "nodesc:description", "nofm:frontmatter"} {
+		found := false
+		for _, f := range fs {
+			if strings.HasPrefix(want, f.Skill+":") && strings.Contains(want, f.Key) {
+				found = true
+			}
+		}
+		if !found {
+			t.Errorf("该报 %s，拿到 %+v", want, fs)
+		}
+	}
+}
