@@ -109,3 +109,17 @@ func TestScanSkipsMetaFiles(t *testing.T) {
 		t.Fatalf("不该报任何问题：%+v", issues)
 	}
 }
+
+// `_` 开头的导航文件（_MOC / _索引）不是 wiki 页。
+func TestScanSkipsUnderscoreNav(t *testing.T) {
+	v := t.TempDir()
+	writePage(t, v, "10-knowledge/_MOC.md", "# 导航\n\n- 条目\n")
+	writePage(t, v, "10-knowledge/a.md", "---\ntitle: 甲\nsource: [s]\nreviewed_at: 2026-12-01T00:00:00Z\n---\n\n正文\n")
+	_, pages, err := Scan(v, now)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(pages) != 1 {
+		t.Fatalf("导航文件不该算页：%+v", pages)
+	}
+}
