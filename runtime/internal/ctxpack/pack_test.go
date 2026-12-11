@@ -1,6 +1,8 @@
 package ctxpack
 
 import (
+	"io/fs"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -208,4 +210,75 @@ func assertIDs(t *testing.T, name string, rows []TaskOut, want []string) {
 			t.Fatalf("%s 第 %d 条是 %q，想要 %q（顺序必须定死）", name, i, rows[i].ID, w)
 		}
 	}
+}
+
+// 议题 #70（选项 A）：跨域在**检索/看板**放开、在**上下文**收紧 ——
+// 这条边界必须写进 gaps，否则人会以为「搜得到 = 上下文里也有」。
+func TestCrossDomainGapExplainsTheTwoRulers(t *testing.T) {
+	root := copyOrgFixture(t)
+	// 打开跨域可见（默认是 hidden —— 与检索那侧一致）
+	comp := filepath.Join(root, "company", "company.md")
+	b, err := os.ReadFile(comp)
+	if err != nil {
+		t.Fatal(err)
+	}
+	body := string(b)
+	if strings.Contains(body, "access:") {
+		body = strings.Replace(body, "access:", "access:\n  cross_domain: visible\n#", 1)
+	} else {
+		body = strings.Replace(body, "admins:", "access:\n  cross_domain: visible\nadmins:", 1)
+	}
+	if err := os.WriteFile(comp, []byte(body), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	o, err := org.Load(root)
+	if err != nil {
+		t.Fatalf("装载失败：%v", err)
+	}
+	out, _ := Assemble(o, root, "alice", "", "", time.Date(2026, 10, 19, 9, 0, 0, 0, time.UTC), TasksIn{Wired: true})
+	found := false
+	for _, g := range out.Gaps {
+		if strings.Contains(g, "只装你自己的域") {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("跨域可见时 gaps 必须说明「检索能看、上下文不装」，拿到 %v", out.Gaps)
+	}
+	// 上下文里仍然只能有自己域的 data —— 这就是"收紧"的那一半
+	for _, d := range out.Domains {
+		if d.Slug != "trade" {
+			t.Fatalf("上下文不该装别人的域：%+v", out.Domains)
+		}
+	}
+}
+
+// copyOrgFixture 把 testdata 的 vault 拷一份到临时目录 —— 测试要改 company.md，
+// 不能改仓库里的夹具。
+func copyOrgFixture(t *testing.T) string {
+	t.Helper()
+	src, err := filepath.Abs(filepath.Join("..", "..", "testdata", "orgs", "domains"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	dst := t.TempDir()
+	err = filepath.WalkDir(src, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, _ := filepath.Rel(src, p)
+		target := filepath.Join(dst, rel)
+		if d.IsDir() {
+			return os.MkdirAll(target, 0o755)
+		}
+		b, rerr := os.ReadFile(p)
+		if rerr != nil {
+			return rerr
+		}
+		return os.WriteFile(target, b, 0o644)
+	})
+	if err != nil {
+		t.Fatalf("拷贝夹具失败：%v", err)
+	}
+	return dst
 }
