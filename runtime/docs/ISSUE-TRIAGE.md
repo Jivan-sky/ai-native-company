@@ -15,6 +15,9 @@
 | #57 驻留 agent 发布权 | 结论已定，不做 | 「不写死、不预留」；等真实业务 |
 | #3 skill 分层与边界 | 已落 | 三层定义（L0 仓库 / L1 vault / 无 L2）+ `anc skill audit` 拦「skill 自授权」；顺带统一 `50-skills/`→`skills/` |
 | #40 判据表治理 | 已落（除无命中统计） | `version`/`author`/`signed_by` + `anc trail rules diff`（删改退出码 1）+ `rules_version` 进结论 |
+| #18 open_id 归属 | 已落（选项 c） | 本机层 `local/open_ids.tsv` + 指纹 v9；`org init` 不再往 persona 写 open_id |
+| #35 成员生命周期 | 已落（三步） | `anc org offboard`：停用 + 撤权 + 留档；停用后身份解不出 |
+| #72 技能格式契约 | 已落（契约与校验） | `anc skill audit` 两段：权限越界（退出 1）/ 格式问题（告警） |
 | #49 一应用一腿 | 已落（纪律） | DESIGN §2.1：三层防御 + 三条交付规矩；`app_id` 重复是 Fatal |
 
 > 口径来源：`docs/SPEC/issue-review.md`（2026-12-03 的逐条复核）+ 本轮实现。
