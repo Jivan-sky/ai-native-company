@@ -17,8 +17,10 @@ trailer=0
 
 display_of() {
   case "$1" in
+    # 显示名以「模型选择器里的名字」为准：deepseek-flash 这一路线上显示为
+    # DeepSeek-V4.1-Flash（2026-12-13 从 dsh 的模型目录读到）。别按 id 猜版本。
+    deepseek-flash)    echo "DeepSeek V4.1 Flash" ;;
     deepseek-v4-flash) echo "DeepSeek V4 Flash" ;;
-    deepseek-flash)    echo "DeepSeek Flash" ;;
     deepseek-v4)       echo "DeepSeek V4" ;;
     gpt-6.3-astra)     echo "GPT-6.3 Astra" ;;
     gpt-6.3)           echo "GPT-6.3" ;;
