@@ -17,12 +17,13 @@ Co-Authored-By: <显示名> (<模型 id>) <noreply@anthropic.com>
 例：
 
 ```
-Co-Authored-By: GPT-6.3 Astra (gpt-6.3-astra) <noreply@openai.com>
+Co-Authored-By: OpenAI GPT-6.3 Astra (gpt-6.3-astra) <noreply@openai.com>
 Co-Authored-By: DeepSeek V4.1 Flash (deepseek-flash) <noreply@deepseek.com>
-Co-Authored-By: Claude Opus 5.5 (claude-opus-5-5) <noreply@anthropic.com>
+Co-Authored-By: Anthropic Claude Opus 5.5 (claude-opus-5-5) <noreply@anthropic.com>
 ```
 
-**邮箱域跟着厂商走**：GPT 写 `anthropic.com` 是误导（读的人会以为这条是 Claude 写的）。
+**格式 = 公司 + 型号 (模型 id) + 厂商域名**：公司只写 Anthropic / OpenAI / DeepSeek 这类厂商名，
+**不写任何人名**；邮箱域跟着厂商走（GPT 写 `anthropic.com` 是误导）。
 不认识的模型写 `noreply@localhost`，不冒充任何厂商。
 
 **怎么拿到**：
