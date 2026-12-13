@@ -374,3 +374,25 @@ func TestFoldLegacyMarksAssumedOrder(t *testing.T) {
 		t.Fatalf("老数据仍按时间取最后一条，拿到 %q", cs[0].Status)
 	}
 }
+
+// 作者三件套（harness / model）要跟着条目一起落盘、读回来。
+func TestEntryCarriesProvenance(t *testing.T) {
+	v := t.TempDir()
+	if _, err := Append(v, Entry{
+		ID: "t-prov", At: "2026-12-13T10:00:00+08:00", By: "dshbot",
+		Harness: "dsh", Model: "DeepSeek V4.1 Flash", Title: "记一刀",
+	}); err != nil {
+		t.Fatal(err)
+	}
+	doc, err := Load(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(doc.Entries) != 1 {
+		t.Fatalf("该读到 1 条：%+v", doc.Entries)
+	}
+	e := doc.Entries[0]
+	if e.Harness != "dsh" || e.Model != "DeepSeek V4.1 Flash" {
+		t.Fatalf("作者信息丢了：%+v", e)
+	}
+}
