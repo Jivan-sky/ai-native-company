@@ -143,3 +143,26 @@ func TestExperienceSixFieldsRoundTrip(t *testing.T) {
 		t.Fatalf("读回来六格丢了：%+v", got)
 	}
 }
+
+// 经验要记下「谁在什么模型上抽出来的」；探测不到就留空，不猜。
+func TestExperienceCarriesProvenance(t *testing.T) {
+	v := t.TempDir()
+	t.Setenv("DSH_SESSION_ID", "")
+	t.Setenv("CODEX_HOME", "/nonexistent")
+	t.Setenv("ANTHROPIC_MODEL", "claude-opus-5-5")
+	e, err := Add(v, Experience{ID: "exp-prov", Title: "t", Claim: "c", Scope: "s",
+		From: []string{"case:x"}, By: "alice"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if e.Harness != "claude" || e.Model != "Claude Opus 5.5" {
+		t.Fatalf("作者三件套没记上：%+v", e)
+	}
+	got, err := Get(v, "exp-prov")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Model != "Claude Opus 5.5" {
+		t.Fatalf("读回来丢了：%+v", got)
+	}
+}

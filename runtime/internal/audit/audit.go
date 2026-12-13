@@ -24,6 +24,7 @@
 package audit
 
 import (
+	"anc/internal/prov"
 	"bufio"
 	"encoding/json"
 	"errors"
@@ -124,6 +125,11 @@ type Record struct {
 	Source     string `json:"source,omitempty"`       // 这条从哪来：collect:<harness> | manual
 	Ref        string `json:"ref,omitempty"`          // 指回原始记录（会话 id / 行号 / 工具调用 id）
 	Detail     string `json:"detail,omitempty"`       // 展开
+
+	// Harness / Model 是「这次行使用了什么脑子」：哪个 harness、哪个公司的哪个模型版本。
+	// 与 timeline 同口径；老账没有这两项 = 空，不补猜。
+	Harness string `json:"harness,omitempty"`
+	Model   string `json:"model,omitempty"`
 
 	// Role 是**必填**：按角色归因，不按个人归因（IETF AI 治理草案 §16.2）。
 	// 「按人查」是视图，不是存储事实 —— 员工不是监控对象，岗位才是问责单位。
@@ -277,6 +283,11 @@ func Append(vault string, r Record) (string, error) {
 	t, ok := r.Time()
 	if !ok {
 		return "", fmt.Errorf("at 必须是 RFC3339（例如 2026-10-08T02:41:00+08:00）")
+	}
+	// 作者三件套：没写就探测一次（探测不到留空，不猜）。
+	if strings.TrimSpace(r.Harness) == "" && strings.TrimSpace(r.Model) == "" {
+		pi := prov.Detect(r.Actor)
+		r.Harness, r.Model = pi.Harness, pi.Model
 	}
 	actor := ShardName(r.Actor)
 	if actor == "" {
