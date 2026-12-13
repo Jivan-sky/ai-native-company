@@ -4,26 +4,21 @@ README 题图的源文件与构建方式。
 
 | 文件 | 说明 |
 |---|---|
-| `background.jpg` | 背景原稿（1920×960，2:1）。由原始插图居中裁成 2:1 后缩放，未做其它处理 |
-| `cover.svg` | 题图源文件。相对引用 `background.jpg`；面板的玻璃质感由 SVG 滤镜实现（对背景做模糊 + 饱和 + 亮度提升，再叠高光边与投影） |
-| `cover.jpg` | README 实际引用的成品（1920×960，JPEG q90） |
+| `cover.jpg` | README 题图（1774×887，含标题；点击打开无字壁纸） |
+| `background.jpg` | 无字壁纸（1672×941），题图点击后的目标 |
+| `cover.svg` | **旧封面，已停用**：早期用 SVG 滤镜在 `background.jpg` 上叠玻璃面板；2026-12-13 换新题图后不再走这条流程，保留只为追溯 |
 | `dsh-avatar.jpg` | 作者栏用的头像（DeepSeek Harness，96×96 显示） |
 | `codex-avatar.jpg` | 作者栏用的 Codex 头像，按原比例显示，高 96 像素 |
 
 > 看板截图**暂不放在仓库里**：界面还在迭代，截图会不断过期。等收敛之后统一补一批（到时放 `assets/screens/`）。
 
-## 重新生成 cover.jpg
+## 题图从哪来
 
-需要 Chromium 内核浏览器（Edge / Chrome 任一）与 Pillow。
+2026-12-13 换的新题图由 Codex 的 ImageGen 产出（取意 DSH「鲸歌」的蓝白水彩与金色星线）：
+领航员点亮航标、鲸背上的城市承载组织、往返的纸船传递任务与经验。
 
-**光栅化时必须直接打开 SVG**，不能把 SVG 放进 `<img>` 标签里——静态图片模式会禁止加载外部引用的 `background.jpg`，背景会变成空白。
+- 交付：`cover.jpg`（宣传版，标题已画入）与 `background.jpg`（无字壁纸）两张 JPEG 直接入库
+- 原图 PNG 不在仓库里（两张各 3.1 MB，README 显示宽度下与 JPEG 无差）
+- 生成提示词留在交接单 `Desktop/Agent_工作交接中转站/Codex与DSH交接_ANC主题壁纸.md`，不在仓库重复
 
-```powershell
-# $edge 换成自己机器上的浏览器可执行文件；SVG 用本机仓库绝对路径
-& $edge --headless=new --disable-gpu --hide-scrollbars `
-  --force-device-scale-factor=1.5 --window-size=1280,640 `
-  --screenshot="cover-render.png" `
-  "file:///<仓库绝对路径>/assets/cover.svg"
-```
-
-再把 PNG 转成 JPEG（quality 90）存为 `cover.jpg`。走 JPEG 只为体积：PNG 直出 1.77 MB，JPEG 0.29 MB，而 README 的显示宽度下肉眼无差。
+旧的 SVG → Chromium 光栅化流程已停用；`cover.svg` 保留只为追溯，**不要再用它生成 `cover.jpg`**（会在新图上叠出旧玻璃面板）。
