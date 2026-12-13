@@ -1,6 +1,6 @@
 # ai-native-company
 
-![ANC：AI Native Company 的神经中枢 —— 一份真相源，三个消费面](./assets/cover.jpg)
+[![ANC · AI Native Company，女领航员用星光连接鲸背城市与传信的纸船](./assets/cover.jpg)](./assets/background.jpg)
 
 > **两条核心：一条飞轮（干活 → 落下来 → 蒸馏 → 固化 → 回到干活），一套调派（派给谁、凭什么、接到哪、谁验）。**
 > 飞轮让公司变强一点，调派让活真的落地 —— 一进一出。
