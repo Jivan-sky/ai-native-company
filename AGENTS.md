@@ -26,8 +26,15 @@ Co-Authored-By: Claude Opus 5.5 (claude-opus-5-5) <noreply@anthropic.com>
 
 ```bash
 bash runtime/dev/agent-model.sh --trailer   # 探测当前 agent 的真实模型
-bash runtime/dev/install-hooks.sh           # 装 git hook：自动写/纠正这一行
+bash runtime/dev/install-hooks.sh           # 装仓库级 hook（没设全局 hooksPath 时用）
 ```
+
+本机已设**全局钩子**（`git config --global core.hooksPath ~/.config/git/hooks`）：
+
+- 仓库里有 `runtime/dev/agent-model.sh` → 每次提交自动写/纠正署名
+- 别人的仓库（没有这个脚本）→ **完全不动**
+- 仓库自己的 `.git/hooks/*`（husky 之类）→ 全局钩子会**链式调用**，不会被吞掉
+- 临时关：`ANC_NO_TRAILER=1 git commit …`
 
 hook 的规则：已有精确署名 → 不动；只有泛署名（DeepSeek / GPT-6 / AI）→ 换成精确；
 一行都没有 → 追加。临时关掉：`ANC_NO_TRAILER=1`。
