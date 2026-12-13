@@ -63,6 +63,8 @@ func cmdDistill(args []string) int {
 		return cmdDistillCheck(args[1:])
 	case "from-trail":
 		return cmdDistillFromTrail(args[1:])
+	case "six":
+		return cmdDistillSix(args[1:])
 	}
 	fmt.Fprintf(os.Stderr, "错误：不认识子命令 %q\n\n", args[0])
 	fmt.Fprint(os.Stderr, distillUsage)

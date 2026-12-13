@@ -134,6 +134,8 @@ func main() {
 		os.Exit(cmdWiki(args))
 	case "case":
 		os.Exit(cmdCase(args))
+	case "rag":
+		os.Exit(cmdRag(args))
 	case "usage":
 		os.Exit(cmdUsage(args))
 	case "trail":
