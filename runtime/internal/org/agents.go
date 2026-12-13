@@ -26,7 +26,10 @@ type Agent struct {
 	Harness string // 跑哪条腿：harness 表里的 agent type（claudecode / codex / …）；空 = 默认那家
 	Tools   string // allowed_tools（逗号分隔）—— **非空是红线**，见 agent.tools.empty
 	Model   string // 可选；空 = 走 company 默认
-	Role    string // 代哪个**岗位**（roles/ 的 slug）。persona 的职责 / 风格 / 术语表从这一层来 ——
+	// Owner 是这个 agent 归谁（members/ 的编号）—— 「一个人名下几个 agent」靠它回答。
+	// 空 = 没登记归属，不是「没有主人」：谁开的工就要能查到人。
+	Owner string
+	Role  string // 代哪个**岗位**（roles/ 的 slug）。persona 的职责 / 风格 / 术语表从这一层来 ——
 	// SPEC §2.3：成员 bot 代人，业务 agent 代岗位，两者共用同一套 persona 机制（Q23 已拍：表里加列，
 	// 不另开 agents/<slug>/ 目录；等哪天一个 agent 的上下文一套 persona.md 装不下，再升到目录形态）
 	AppID string // 平台绑定：这个业务 agent 自己的 app_id。它**不是**秘密，进 git；
@@ -43,7 +46,7 @@ var knownAgentColumns = map[string]bool{
 	"slug": true, "name": true, "domain": true,
 	"harness": true, "tools": true, "model": true,
 	"description": true,
-	"role":        true, "app_id": true,
+	"role":        true, "app_id": true, "owner": true,
 }
 
 // LoadAgents 读 agents.md。文件不存在 = 这家公司还没有业务 agent（向后兼容，不报错）。
@@ -81,6 +84,7 @@ func LoadAgents(root string, p *Policy) ([]Agent, []Issue, error) {
 		a.Description = get("description")
 		a.Harness, a.Tools, a.Model = get("harness"), get("tools"), get("model")
 		a.Role, a.AppID = get("role"), get("app_id")
+		a.Owner = get("owner")
 		where := agentWhere(a.Line)
 
 		if a.Slug == "" {
@@ -162,6 +166,13 @@ func (o *Org) validateAgents(p *Policy, rep *Report) {
 			rep.Add(p.Issue("agent.domain.unknown", agentWhere(a.Line),
 				"domain=%q 不在 %s 里（现有：%s）—— 这块业务不存在，它的数据视野指不到地方",
 				a.Domain, DomainsFile, o.domainSlugs()))
+		}
+		// owner 指向一个不存在的成员 = 归属写了等于没写；只告警，不拦渲染
+		if a.Owner != "" {
+			if _, ok := o.Member(a.Owner); !ok {
+				rep.Add(p.Issue("agent.owner.unknown", agentWhere(a.Line),
+					"owner=%q 不在 members/ 里 —— 这个 agent 名义上有人管，实际上查不到人", a.Owner))
+			}
 		}
 		if a.Role != "" {
 			if _, ok := o.Roles[a.Role]; !ok {

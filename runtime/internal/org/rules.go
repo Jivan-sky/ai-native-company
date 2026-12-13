@@ -126,6 +126,7 @@ var DefaultRules = []Rule{
 	// （空白名单的 bot 连得上却干不了活），同一条不变量只登记成一条规则，不因为它出现在另一张表就换档。
 	{"agent.table.missing", LevelWarn, false, "有 agents.md 但没找到带 slug 列的表 —— 表建歪了，业务 agent 一个都读不出来"},
 	{"agent.slug.format", LevelWarn, false, "slug 要进 project 名、通常还要当 OS 账号名；中文/大写会撞 macOS 的 NFC/NFD 与跨平台差异"},
+	{"agent.owner.unknown", LevelWarn, false, "owner 指向不存在的成员：归属写了等于没写，出事找不到人"},
 	{"agent.slug.duplicate", LevelWarn, false, "同 slug 两行 = agent 身份有歧义，取哪一行只看行的先后"},
 	{"agent.name.missing", LevelWarn, false, "缺显示名，看板上只剩机器标识"},
 	{"agent.domain.missing", LevelWarn, false, "没挂域 —— 数据视野那把尺子（VisibleDomains）以域为单位，没域等于没视野"},

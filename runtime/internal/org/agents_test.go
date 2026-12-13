@@ -239,3 +239,17 @@ func TestAgentHomeParticipatesInInputsHash(t *testing.T) {
 		t.Fatal("业务 agent 的落点变了但指纹没变 —— 跨机同步时会看不出来")
 	}
 }
+
+// owner 指向不存在的成员 = 归属写了等于没写（warn，不拦渲染）。
+func TestAgentOwnerUnknown(t *testing.T) {
+	v := copyVault(t, "domains")
+	writeAt(t, filepath.Join(v, AgentsFile), `| slug | name | domain | harness | tools | model | role | app_id | owner |
+|---|---|---|---|---|---|---|---|---|
+| bot1 | 一号 | trade | claudecode | Read | | manager | | ghost |
+`)
+	o, err := Load(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertSameSet(t, "warn", ruleIDs(o.Warnings), []string{"agent.owner.unknown"})
+}

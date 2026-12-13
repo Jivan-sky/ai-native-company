@@ -173,6 +173,7 @@ func cmdAgentLs(args []string) int {
 
 	type row struct {
 		Slug     string `json:"slug"`
+		Owner    string `json:"owner,omitempty"`
 		Name     string `json:"name"`
 		Online   bool   `json:"online"`
 		Stale    bool   `json:"stale"`
@@ -184,7 +185,7 @@ func cmdAgentLs(args []string) int {
 	}
 	rows := make([]row, 0, len(oa.Agents))
 	for _, a := range oa.Agents {
-		r := row{Slug: a.Slug, Name: a.Name}
+		r := row{Slug: a.Slug, Owner: a.Owner, Name: a.Name}
 		if h, ok := bySlug[a.Slug]; ok {
 			r.LastSeen, r.Status, r.TaskID, r.Note = h.AsOf, h.Status, h.TaskID, h.Note
 			if age, has := h.Age(now); has {
@@ -208,7 +209,8 @@ func cmdAgentLs(args []string) int {
 		fmt.Println(string(b))
 		return 0
 	}
-	fmt.Printf("业务 Agent 心跳（%s 没心跳不算在线）\n\n", threshold)
+	fmt.Printf("业务 Agent 心跳（%s 没心跳不算在线）\n", threshold)
+	fmt.Printf("%-18s %-12s %-14s %-16s%s\n", "  slug", "归属", "名字", "状态", "在干什么")
 	online := 0
 	for _, r := range rows {
 		state := "从未心跳"
@@ -232,7 +234,11 @@ func cmdAgentLs(args []string) int {
 		if r.Note != "" {
 			extra += " · " + r.Note
 		}
-		fmt.Printf("  %-16s %-12s %-20s%s\n", r.Slug, r.Name, state, extra)
+		owner := r.Owner
+		if owner == "" {
+			owner = "—"
+		}
+		fmt.Printf("  %-16s %-10s %-12s %-14s%s\n", r.Slug, owner, r.Name, state, extra)
 	}
 	fmt.Printf("\n在线 %d / 共 %d\n", online, len(rows))
 	return 0
