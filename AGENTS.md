@@ -36,6 +36,16 @@ bash runtime/dev/install-hooks.sh           # 装仓库级 hook（没设全局 h
 - 仓库自己的 `.git/hooks/*`（husky 之类）→ 全局钩子会**链式调用**，不会被吞掉
 - 临时关：`ANC_NO_TRAILER=1 git commit …`
 
+**核对（换 agent 提交后当场验）**：
+
+```bash
+bash runtime/dev/commit-model-check.sh          # 查 HEAD：署名里的模型 id 是否等于本机实际
+bash runtime/dev/commit-model-check.sh <sha>    # 查某一条
+```
+
+一致 → 退出 0；不一致 → 退出 1，并打印"署名写的是什么、本机这次用的是什么"。
+探测顺序：DSH 会话记录 → Codex 本仓库最近的 rollout → Codex config 默认值 → Claude `ANTHROPIC_MODEL`。
+
 hook 的规则：已有精确署名 → 不动；只有泛署名（DeepSeek / GPT-6 / AI）→ 换成精确；
 一行都没有 → 追加。临时关掉：`ANC_NO_TRAILER=1`。
 

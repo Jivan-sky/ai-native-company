@@ -12,8 +12,11 @@
 # 覆盖：ANC_CO_AUTHOR="..." 直接指定，优先于一切探测。
 set -u
 
-trailer=0
-[ "${1:-}" = "--trailer" ] && trailer=1
+mode="display"
+case "${1:-}" in
+  --trailer) mode="trailer" ;;
+  --id)      mode="id" ;;
+esac
 
 display_of() {
   case "$1" in
@@ -51,7 +54,25 @@ if [ -z "$info" ] && [ -n "${DSH_SESSION_ID:-}" ] && [ -n "${DSH_HOME:-}" ]; the
   fi
 fi
 
-# 3) Codex：从 ~/.codex/config.toml 读 model
+# 3) Codex：先看**当前仓库**最近的 rollout（真实用过的模型），再看 config.toml
+#    为什么不能只读 config：Codex 可以按次 -m 覆盖；config 是"默认"，不是"这次用的"。
+if [ -z "$info" ] && [ -d "${CODEX_HOME:-$HOME/.codex}/sessions" ]; then
+  repo="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+  newest=""
+  while IFS= read -r f; do
+    cwd=$(head -c 4000 "$f" 2>/dev/null | grep -o '"cwd":"[^"]*"' | head -1 | sed 's/.*:"//; s/"$//')
+    case "$cwd" in
+      "$repo"|"$repo"/*) newest="$f"; break ;;
+    esac
+  done < <(ls -t "${CODEX_HOME:-$HOME/.codex}"/sessions/*/*/*/rollout-*.jsonl 2>/dev/null | head -40)
+  if [ -n "$newest" ]; then
+    id=$(tail -c 300000 "$newest" 2>/dev/null | grep -o '"model":"[^"]*"' | sed 's/.*:"//; s/"$//' | grep -v '^codex-auto-review$' | tail -1)
+    if [ -n "$id" ]; then
+      d=$(display_of "$id"); [ -n "$d" ] || d="$id"
+      info="$d ($id)"
+    fi
+  fi
+fi
 if [ -z "$info" ] && [ -f "${CODEX_HOME:-$HOME/.codex}/config.toml" ]; then
   id=$(grep -E '^model[[:space:]]*=' "${CODEX_HOME:-$HOME/.codex}/config.toml" 2>/dev/null | head -1 | sed 's/.*=[[:space:]]*"//; s/".*//')
   if [ -n "$id" ]; then
@@ -70,8 +91,8 @@ if [ -z "$info" ]; then
   info="未知模型 (unknown-model)"
 fi
 
-if [ "$trailer" = "1" ]; then
-  echo "Co-Authored-By: $info <noreply@anthropic.com>"
-else
-  echo "$info"
-fi
+case "$mode" in
+  trailer) echo "Co-Authored-By: $info <noreply@anthropic.com>" ;;
+  id)      echo "$info" | sed -n 's/.*(\([^)]*\))$/\1/p' ;;
+  *)       echo "$info" ;;
+esac
