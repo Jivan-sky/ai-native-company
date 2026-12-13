@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"anc/internal/prov"
 	"anc/internal/timeline"
 )
 
@@ -70,6 +71,8 @@ func cmdTimelineAdd(args []string) int {
 	corrects := fs.String("corrects", "", "更正哪一条（写 id；只追加，不改原文）")
 	retires := fs.String("retires", "", "废止哪个对象（经验/规则/技能 id）")
 	basis := fs.String("basis", "", "凭什么：授权 id / 提案 id / 规则 id")
+	harnessFlag := fs.String("harness", "", "哪个 harness（默认自动探测：dsh/codex/claude）")
+	modelFlag := fs.String("model", "", "哪个模型（默认自动探测；写\"DeepSeek V4.1 Flash\"这种公司+版本）")
 	derived := fs.String("derived", "", "出处：事件 id 或 文件:行号，逗号分隔")
 	flagArgs, posArgs := splitArgs(args, map[string]bool{})
 	if err := fs.Parse(flagArgs); err != nil {
@@ -111,6 +114,16 @@ func cmdTimelineAdd(args []string) int {
 			ent.Refs = append(ent.Refs, s)
 		}
 	}
+	// 作者三件套：显式给了就用给的；没给就探测；探测不到就留空（不猜）。
+	pi := prov.Detect(ent.By)
+	if strings.TrimSpace(*harnessFlag) != "" {
+		pi.Harness = strings.TrimSpace(*harnessFlag)
+	}
+	if strings.TrimSpace(*modelFlag) != "" {
+		pi.Model = strings.TrimSpace(*modelFlag)
+	}
+	ent.Harness, ent.Model = pi.Harness, pi.Model
+
 	if ent.ID == "" {
 		ent.ID = autoID(ent)
 	}
@@ -126,6 +139,9 @@ func cmdTimelineAdd(args []string) int {
 	fmt.Printf("  %s %s\n", bandDot(band), titleLine(ent))
 	fmt.Printf("  这一条   id=%s kind=%s status=%s by=%s\n",
 		ent.ID, dashIfEmpty(ent.Kind), dashIfEmpty(ent.Status), dashIfEmpty(ent.By))
+	if s := (prov.Info{By: ent.By, Harness: ent.Harness, Model: ent.Model}).Suffix(); s != "" {
+		fmt.Printf("  作者     %s\n", s)
+	}
 	if ent.Case != "" {
 		fmt.Printf("  归到     case=%s（同一 case 的当前态 = 最后一条）\n", ent.Case)
 	} else {

@@ -89,12 +89,16 @@ func Band(status string) string {
 // 只有 ID / At / Title 是必需的（读的时候缺了算「读不懂」）——
 // 其余留空不拦：现场先记一句话，比逼人填全字段然后干脆不记要好。
 type Entry struct {
-	ID      string   `json:"id"`                // 这一条的唯一 id
-	Case    string   `json:"case,omitempty"`    // 归属的 case；空 = 自己就是一条
-	At      string   `json:"at"`                // RFC3339
-	Kind    string   `json:"kind,omitempty"`    // proposal / decision / execution / note（约定，不强卡）
-	Status  string   `json:"status,omitempty"`  // 当前态；词表不锁死，见 Band
-	By      string   `json:"by,omitempty"`      // 谁记的（bot 名或人）
+	ID     string `json:"id"`               // 这一条的唯一 id
+	Case   string `json:"case,omitempty"`   // 归属的 case；空 = 自己就是一条
+	At     string `json:"at"`               // RFC3339
+	Kind   string `json:"kind,omitempty"`   // proposal / decision / execution / note（约定，不强卡）
+	Status string `json:"status,omitempty"` // 当前态；词表不锁死，见 Band
+	By     string `json:"by,omitempty"`     // 谁记的（bot 名或人）
+	// Harness / Model 是「这一刀用了什么脑子」：哪个 harness、哪个公司的哪个模型版本。
+	// 同一个人换个模型，判断可能完全不同 —— 只记 by 等于把这件事丢了。
+	Harness string   `json:"harness,omitempty"`
+	Model   string   `json:"model,omitempty"`
 	Role    string   `json:"role,omitempty"`    // 岗位（来自真相源，冗余一份便于看板不联表）
 	To      string   `json:"to,omitempty"`      // 该交给谁 —— 下一手是谁的决定
 	Domain  string   `json:"domain,omitempty"`  // 业务域（domains.md）
