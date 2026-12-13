@@ -132,6 +132,8 @@ func main() {
 		os.Exit(cmdNotify(args))
 	case "wiki":
 		os.Exit(cmdWiki(args))
+	case "usage":
+		os.Exit(cmdUsage(args))
 	case "trail":
 		// args 已经不含 "trail" 本身：args[0] 才是子命令
 		if len(args) > 0 && args[0] == "rules" {

@@ -32,10 +32,27 @@ anc task settle <vault> <id> --by <验收人> --status done
 
 驱动 AntiGravity 本身（可选）：`agentapi new-conversation --model=pro "<prompt>"`。
 
-### L2 用量/成本读 —— ⬜ 可做，还没接
+### L2 用量/成本读 —— ✅ 已接（`anc usage`）
 
-`pricing_ledger_v1.json` 每次调用都有 `inputTokens` / `outputTokens` / `cacheTokens` / `model`，
-可以直接折成 trail 的 `Usage`。缺的是一个 `antigravity-ledger` 读取器 + 把 ledger 按会话分组。
+`pricing_ledger_v1.json` 每次调用都有模型与四类 token，**金额是它自己算的**（`costUSD`）。
+已接成 `anc usage`：
+
+```bash
+anc usage --days 7              # 按天：调用数 / 输入 / 输出 / 缓存读 / 金额
+anc usage --by-model            # 按模型
+anc usage --json                # 给看板/归档
+```
+
+实测（本机账本 v1.0.0，29 次调用）：
+
+```
+日期          调用      输入      输出     缓存读   金额(USD)
+2026-12-06     19    347736     9477    871048    0.6580
+2026-12-09     10    499478    35572    127735    1.0256
+合计           29    847214    45049    998783    1.6836
+```
+
+口径：**没有金额的调用单列 `unpriced`**，不当 0 元；坏条目计数报出，不静默丢。
 
 ### L3 逐轮轨迹读 —— ⬜ 不做（无数据源）
 
