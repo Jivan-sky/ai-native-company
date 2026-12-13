@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"anc/internal/casetrace"
 )
@@ -63,6 +64,9 @@ func cmdCase(args []string) int {
 		if e.Detail != "" {
 			fmt.Printf("      %s\n", oneLineText(e.Detail))
 		}
+	}
+	if len(tr.Authors) > 0 {
+		fmt.Printf("  作者    %s\n", strings.Join(tr.Authors, " "))
 	}
 	if len(tr.Sessions) > 0 {
 		fmt.Printf("  会话    %v\n", tr.Sessions)

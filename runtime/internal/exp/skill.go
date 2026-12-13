@@ -71,6 +71,9 @@ func renderSkill(e Experience) string {
 	fmt.Fprintf(&b, "approved_by: %s\n", e.ApprovedBy)
 	fmt.Fprintf(&b, "deployed_at: %s\n", time.Now().Format(time.RFC3339))
 	fmt.Fprintf(&b, "from: %s\n", strings.Join(e.From, ", "))
+	if e.Model != "" {
+		fmt.Fprintf(&b, "model: %s\n", e.Model)
+	}
 	b.WriteString("---\n\n")
 	fmt.Fprintf(&b, "# %s\n\n%s\n", e.Title, e.Claim)
 	// 六格按"判断序列"排：情境→信号→判断→动作→反例；空的不出空标题。

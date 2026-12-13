@@ -14,17 +14,20 @@ import (
 	"strings"
 
 	"anc/internal/audit"
+	"anc/internal/prov"
 	"anc/internal/timeline"
 )
 
 // Trace 是一件事的归集结果。
 type Trace struct {
-	Case     string           `json:"case"`
-	Entries  []timeline.Entry `json:"entries"`
-	Refs     []string         `json:"refs,omitempty"`
-	Sessions []string         `json:"sessions,omitempty"`
-	Audits   []audit.Record   `json:"audits,omitempty"`
-	Commits  []string         `json:"commits,omitempty"`
+	Case    string           `json:"case"`
+	Entries []timeline.Entry `json:"entries"`
+	Refs    []string         `json:"refs,omitempty"`
+	// Authors 是每条记录的「谁 · harness · 模型」—— 追溯时要能看出这一刀是谁下的。
+	Authors  []string       `json:"authors,omitempty"`
+	Sessions []string       `json:"sessions,omitempty"`
+	Audits   []audit.Record `json:"audits,omitempty"`
+	Commits  []string       `json:"commits,omitempty"`
 	// Gaps 是"这条线现在缺什么"——必须跟着结果一起给。
 	Gaps []string `json:"gaps,omitempty"`
 }
@@ -44,6 +47,9 @@ func Collect(vault, caseID, repo string) (Trace, error) {
 	for _, e := range doc.Entries {
 		if e.Case == caseID || e.ID == caseID {
 			t.Entries = append(t.Entries, e)
+			if sfx := (prov.Info{By: e.By, Harness: e.Harness, Model: e.Model}).Suffix(); sfx != "" {
+				t.Authors = append(t.Authors, sfx)
+			}
 			t.Refs = append(t.Refs, e.Refs...)
 			if e.Detail != "" {
 				t.Refs = append(t.Refs, extractRefs(e.Detail)...)

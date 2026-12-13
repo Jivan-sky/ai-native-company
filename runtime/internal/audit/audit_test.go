@@ -277,3 +277,23 @@ func TestAppendRejectsEmptyRole(t *testing.T) {
 		t.Fatalf("要用 ErrNoRole 报出来，拿到 %v", err)
 	}
 }
+
+// 审计记录也带作者三件套（谁 · harness · 模型）。
+func TestAuditCarriesProvenance(t *testing.T) {
+	v := t.TempDir()
+	t.Setenv("DSH_SESSION_ID", "")
+	t.Setenv("CODEX_HOME", "/nonexistent")
+	t.Setenv("ANTHROPIC_MODEL", "claude-opus-5-5")
+	path, err := Append(v, Record{ID: "a-prov", At: "2026-12-14T10:00:00+08:00",
+		Actor: "alice", Action: "read", Result: "ok", Role: "manager"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(b), `"harness":"claude"`) || !strings.Contains(string(b), "Claude Opus 5.5") {
+		t.Fatalf("审计里没写作者三件套：\n%s", b)
+	}
+}

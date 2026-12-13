@@ -17,6 +17,7 @@
 package exp
 
 import (
+	"anc/internal/prov"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -57,6 +58,9 @@ type Experience struct {
 	At             string // 最近一次状态变更
 	Version        int    // 部署版本：每次 deploy +1
 	Note           string
+	// Harness / Model 是「这条经验是谁在什么模型上抽出来的」；空 = 没记。
+	Harness string
+	Model   string
 	// 六格「判断序列」——代码只搬运，不替人判断：情境 → 信号 → 判断 → 动作 → 反例。
 	// 空着不拦 approve/deploy（经验允许只记结论）；缺哪格就是缺哪格，不编。
 	Situation      string
@@ -107,6 +111,10 @@ func Add(vault string, e Experience) (Experience, error) {
 		return Experience{}, fmt.Errorf("id %q 已经存在 —— 经验不许覆盖，要改就新增一条并更正旧的", id)
 	}
 	e.ID, e.Status = id, StatusCandidate
+	if strings.TrimSpace(e.Harness) == "" && strings.TrimSpace(e.Model) == "" {
+		pi := prov.Detect(e.By)
+		e.Harness, e.Model = pi.Harness, pi.Model
+	}
 	e.At = time.Now().Format(time.RFC3339)
 	if err := save(vault, e); err != nil {
 		return Experience{}, err
@@ -312,6 +320,12 @@ func render(e Experience) string {
 	b.WriteString("---\n")
 	fmt.Fprintf(&b, "id: %s\ntitle: %s\nstatus: %s\n", e.ID, e.Title, e.Status)
 	fmt.Fprintf(&b, "scope: %s\nby: %s\n", e.Scope, e.By)
+	if e.Harness != "" {
+		fmt.Fprintf(&b, "harness: %s\n", e.Harness)
+	}
+	if e.Model != "" {
+		fmt.Fprintf(&b, "model: %s\n", e.Model)
+	}
 	if e.ApprovedBy != "" {
 		fmt.Fprintf(&b, "approved_by: %s\n", e.ApprovedBy)
 	}
@@ -366,6 +380,10 @@ func parse(s string) (Experience, error) {
 			e.Status = v
 		case "scope":
 			e.Scope = v
+		case "harness":
+			e.Harness = v
+		case "model":
+			e.Model = v
 		case "situation":
 			e.Situation = v
 		case "signals":
