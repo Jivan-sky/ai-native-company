@@ -75,3 +75,25 @@ func TestCollectMissingCaseExplains(t *testing.T) {
 	_ = os.MkdirAll(filepath.Join(v, "x"), 0o755)
 	_ = time.Now()
 }
+
+// refs 里的 session:/commit: 要能直接认出来（不依赖 --repo）。
+func TestCollectReadsSessionAndCommitRefs(t *testing.T) {
+	v := t.TempDir()
+	if _, err := timeline.Append(v, timeline.Entry{
+		ID: "task-T-2", Case: "T-2", At: "2026-12-13T10:00:00+08:00",
+		Kind: "execution", Status: "done", By: "a", Title: "t",
+		Refs: []string{"session:codex-live-777", "commit:abc1234"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	tr, err := Collect(v, "T-2", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(tr.Sessions) != 1 || tr.Sessions[0] != "codex-live-777" {
+		t.Fatalf("会话没认出来：%+v", tr.Sessions)
+	}
+	if len(tr.Commits) != 1 || tr.Commits[0] != "abc1234" {
+		t.Fatalf("提交没认出来：%+v", tr.Commits)
+	}
+}

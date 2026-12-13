@@ -199,6 +199,7 @@ func cmdTaskPull(args []string) int {
 	o := addTaskOpts(fs)
 	who := fs.String("who", "", "拉取者（业务 agent slug 或 name）")
 	limit := fs.Int("limit", 1, "最多拉几条")
+	session := fs.String("session", "", "这次拉取的会话 id（写进任务，结账时自动带进 refs）")
 	asJSON := fs.Bool("json", false, "出 JSON（默认人读）")
 	flagArgs, posArgs := splitArgs(args, map[string]bool{"json": true})
 	if err := fs.Parse(flagArgs); err != nil {
@@ -228,9 +229,12 @@ func cmdTaskPull(args []string) int {
 		return hotUnreachable(err)
 	}
 	defer st.Close()
-	current := ""
-	if h, ok, herr := st.GetAgent(a.Slug); herr == nil && ok {
-		current = h.Session
+	current := strings.TrimSpace(*session)
+	if current == "" {
+		// 没显式给会话，就用心跳里报的那个（agent beat --session）
+		if h, ok, herr := st.GetAgent(a.Slug); herr == nil && ok {
+			current = h.Session
+		}
 	}
 	tasks, err := st.PullTasks(a.Slug, *limit, o.leaseOf(), current)
 	if err != nil {
@@ -454,6 +458,7 @@ func cmdTaskSettle(args []string) int {
 	note := fs.String("note", "", "结账说明")
 	kind := fs.String("kind", "execution", "decision / execution / note")
 	refs := fs.String("refs", "", "引用，逗号分隔")
+	commit := fs.String("commit", "", "这次结账对应的 git 提交（短 sha）；不自动猜 HEAD")
 	flagArgs, pos := splitArgs(args, map[string]bool{})
 	if err := fs.Parse(flagArgs); err != nil {
 		return 2
@@ -481,6 +486,7 @@ func cmdTaskSettle(args []string) int {
 	}
 	res, err := tasksettle.Settle(st, abs, pos[1], tasksettle.Opts{
 		By: *by, Title: *title, Status: *status, Kind: *kind, Note: *note, Refs: refList,
+		Commit: *commit, Bind: true,
 	})
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "结账没成：%v\n", err)

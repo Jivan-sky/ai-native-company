@@ -39,6 +39,13 @@ type Opts struct {
 	// ExpectedVersion 是调用者看到的版本（0 = 不校验，兼容旧客户端）。
 	// 结账要凭它判「这一刀是不是基于已经过期的现场」。
 	ExpectedVersion int64
+	// Commit 是这次结账对应的 git 提交（短 sha 或全 sha）。
+	// 空 = 没给；**不自动猜 HEAD** —— 结账往往发生在提交之前，猜出来的会是上一次提交。
+	Commit string
+	// Bind 打开「自动绑定」：把任务 pull 时记下的会话 id 并进 refs。
+	// 库里默认关（现有调用方与测试看到的行为不变）；CLI 的 `task settle` 打开它。
+	// 提交不在这里绑 —— 那条只能显式给 --commit。
+	Bind bool
 }
 
 // ErrStale：请求基于的版本已经不是当前版本（中间有人交接 / 改状态）。
@@ -146,7 +153,7 @@ func Settle(st Store, vault, id string, o Opts) (Result, error) {
 		Project: t.Project,
 		Title:   title,
 		Detail:  detail(t, o.Note),
-		Refs:    hot.MergeRefs(t.Refs, o.Refs),
+		Refs:    hot.MergeRefs(t.Refs, settleRefs(t, o)),
 		// 治理判据 1/13：这条终态**凭什么**（任务实例 id）与**从哪来**（热层当前态）。
 		Basis:       "task:" + id,
 		DerivedFrom: []string{"hot:task:" + id},
@@ -235,4 +242,22 @@ func firstNonEmpty(vals ...string) string {
 		}
 	}
 	return ""
+}
+
+// settleRefs 把「会话」与「提交」自动并进 refs，但只并**确定存在**的那两样：
+//   - 会话：任务在 pull 时带了 --session 才有（没有就不编）
+//   - 提交：调用方显式给 --commit 才有（不猜 HEAD）
+//
+// 这两样并进来之后，`anc case trace` 才能把任务、会话、改动串成一条线。
+func settleRefs(t hot.State, o Opts) []string {
+	out := append([]string{}, o.Refs...)
+	if o.Bind {
+		if s := strings.TrimSpace(t.Session); s != "" {
+			out = append(out, "session:"+s)
+		}
+	}
+	if c := strings.TrimSpace(o.Commit); c != "" {
+		out = append(out, "commit:"+c)
+	}
+	return out
 }
