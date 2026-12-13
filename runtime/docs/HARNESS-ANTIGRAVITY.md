@@ -62,6 +62,28 @@ anc usage --json                # 给看板/归档
 
 **这一级不做**，理由：近似还原出来的轨迹会被误当成完整证据（比没有更危险）。
 
+## 二点五、接入形态：**只做被动接入**（2026-12-13 拍）
+
+AntiGravity **自己来拿活**，ANC 不调用 `agentapi` 去驱动它。
+
+| 做 | 不做 |
+|---|---|
+| agent 侧跑 `anc task pull / ack / settle / agent beat` | ANC 主动 `agentapi new-conversation` 派活 |
+| `anc usage` 读它的账 | 由 ANC 决定它用哪个模型、花多少钱 |
+| `agents.md` 里声明 `harness=antigravity` | 把 AntiGravity 变成 ANC 托管的下游执行器 |
+
+理由是两条现在**没有答案**的问题：主动驱动时「这次会话谁付钱」「谁批准它动手」。
+等这两条有答案，再谈主动驱动。
+
+agent 侧的被动接入就这四条：
+
+```bash
+anc agent beat <vault> <slug> --status running --task <id> --note "在改 X"
+anc task pull  <vault> --who <slug> --json
+anc context pack <vault> --who <slug>
+anc task ack   <vault> <id> --who <slug> --status done --note "…"
+```
+
 ## 三、为什么先登记、不先写读取器
 
 - 登记了，`agents.md` 就能声明 `harness=antigravity`，`org check` 不会把它当未知口径；
