@@ -16,6 +16,7 @@ mode="display"
 case "${1:-}" in
   --trailer) mode="trailer" ;;
   --id)      mode="id" ;;
+  --display) mode="display" ;;
   --apply)   mode="apply" ;;
 esac
 
@@ -27,16 +28,16 @@ display_of() {
     deepseek-flash)    echo "DeepSeek V4.1 Flash" ;;
     deepseek-v4-flash) echo "DeepSeek V4 Flash" ;;
     deepseek-v4)       echo "DeepSeek V4" ;;
-    gpt-6.3-astra)     echo "OpenAI GPT-6.3 Astra" ;;
-    gpt-6.3)           echo "OpenAI GPT-6.3" ;;
-    gpt-6)             echo "OpenAI GPT-6" ;;
-    claude-opus-5-5)   echo "Anthropic Claude Opus 5.5" ;;
-    claude-opus-5)     echo "Anthropic Claude Opus 5" ;;
-    claude-fable-5)    echo "Anthropic Claude Fable 5" ;;
-    claude-fable-5.1)  echo "Anthropic Claude Fable 5.1" ;;
-    gemini-*)          echo "Google ${1}" ;;
-    glm-*)             echo "Zhipu ${1}" ;;
-    kimi-*)            echo "Moonshot ${1}" ;;
+    gpt-6.3-astra)     echo "GPT-6.3 Astra" ;;
+    gpt-6.3)           echo "GPT-6.3" ;;
+    gpt-6)             echo "GPT-6" ;;
+    claude-opus-5-5)   echo "Claude Opus 5.5" ;;
+    claude-opus-5)     echo "Claude Opus 5" ;;
+    claude-fable-5)    echo "Claude Fable 5" ;;
+    claude-fable-5.1)  echo "Claude Fable 5.1" ;;
+    gemini-*)          echo "${1}" ;;
+    glm-*)             echo "${1}" ;;
+    kimi-*)            echo "${1}" ;;
     *)                 echo "" ;;
   esac
 }
@@ -122,54 +123,44 @@ vendor_domain() {
 }
 model_id="$(echo "$info" | sed -n 's/.*(\([^)]*\))$/\1/p')"
 domain="$(vendor_domain "$model_id")"
+# 显示给人看的那一半：括号里的模型 id 对读历史的人没用（id 不随版本变），去掉。
+disp_only="${info% (*}"
 
 if [ "$mode" = "apply" ] && [ -n "${2:-}" ]; then
-  python3 - "$2" "$info" "$domain" <<'PY2'
+  python3 - "$2" "$disp_only" "$domain" <<'PY2'
 import re, sys
 path, detected, domain = sys.argv[1], sys.argv[2], sys.argv[3]
 
-# 厂商 → (公司名, 邮箱域)。只用于「显示哪家公司」，不写任何人名。
+AI = re.compile(r'^\s*Co-Authored-By:\s*(Anthropic|Claude|OpenAI|GPT|DeepSeek|Google|Gemini|Zhipu|GLM|Kimi|Moonshot|AI|Assistant)\b', re.I)
 VENDOR = [
-    (("claude",),              "Anthropic", "anthropic.com"),
-    (("gpt", "o1", "o3", "o4", "codex"), "OpenAI", "openai.com"),
-    (("deepseek",),            "DeepSeek",  "deepseek.com"),
-    (("gemini", "gemma"),      "Google",    "google.com"),
-    (("glm", "chatglm"),       "Zhipu",     "zhipuai.cn"),
-    (("kimi", "moonshot"),     "Moonshot",  "moonshot.cn"),
+    (("claude",), "anthropic.com"),
+    (("gpt", "o1", "o3", "o4", "codex"), "openai.com"),
+    (("deepseek",), "deepseek.com"),
+    (("gemini", "gemma"), "google.com"),
+    (("glm", "chatglm"), "zhipuai.cn"),
+    (("kimi", "moonshot"), "moonshot.cn"),
 ]
-def vendor_of(mid):
-    for prefixes, name, dom in VENDOR:
-        if any(mid.startswith(p) for p in prefixes):
-            return name, dom
-    return None, None
-
-LINE = re.compile(r'^\s*Co-Authored-By:\s*(?P<disp>.*?)\s*(?:\((?P<id>[a-z0-9.\-]+)\))?\s*<(?P<mail>[^>]+)>\s*$', re.I)
-AI   = re.compile(r'^\s*Co-Authored-By:\s*(Anthropic|Claude|OpenAI|GPT|DeepSeek|Google|Gemini|Zhipu|GLM|Kimi|Moonshot|AI|Assistant)\b', re.I)
-
-def canonical(existing_line):
-    """已有精确 id → 以它为准，只把显示名规范成「公司 + 型号」、邮箱换成厂商域。"""
-    m = LINE.match(existing_line)
-    if not m or not m.group("id"):
-        return None
-    disp, mid = m.group("disp").strip(), m.group("id")
-    company, dom = vendor_of(mid)
-    if company is None:
-        return None
-    # 去掉可能已经写了的公司前缀，避免 "Anthropic Anthropic ..."
-    for _, name, _ in VENDOR:
-        if disp.startswith(name + " "):
-            disp = disp[len(name) + 1:]
-            break
-    return f"Co-Authored-By: {company} {disp} ({mid}) <noreply@{dom}>"
+def domain_of(text):
+    t = text.lower()
+    for prefixes, dom in VENDOR:
+        if any(t.startswith(p) for p in prefixes):
+            return dom
+    return None
 
 body = open(path).read()
 lines = body.splitlines()
 idx = [i for i, l in enumerate(lines) if AI.match(l)]
+
 want = f"Co-Authored-By: {detected} <noreply@{domain}>"
 if idx:
-    canon = canonical(lines[idx[-1]])
-    if canon:
-        want = canon
+    old = lines[idx[-1]]
+    disp = re.sub(r'^\s*Co-Authored-By:\s*', '', old, flags=re.I)
+    disp = re.sub(r'\s*<[^>]*>\s*$', '', disp)          # 去掉邮箱
+    disp = re.sub(r'\s*\([a-z0-9.\-]+\)\s*$', '', disp, flags=re.I)  # 去掉括号 id
+    # 只有"已经具体到版本"（含数字）才保留；泛名（DeepSeek / GPT / Claude）一律换成探测值
+    if re.search(r'\d', disp):
+        dom = domain_of(disp) or domain
+        want = f"Co-Authored-By: {disp} <noreply@{dom}>"
     for i in idx:
         lines[i] = want
     seen = False
@@ -191,7 +182,8 @@ PY2
 fi
 
 case "$mode" in
-  trailer) echo "Co-Authored-By: $info <noreply@$domain>" ;;
+  trailer) echo "Co-Authored-By: $disp_only <noreply@$domain>" ;;
   id)      echo "$info" | sed -n 's/.*(\([^)]*\))$/\1/p' ;;
-  *)       echo "$info" ;;
+  display) echo "$disp_only" ;;
+  *)       echo "$disp_only" ;;
 esac
