@@ -57,10 +57,20 @@ fi
 # 3) Codex：先看**当前仓库**最近的 rollout（真实用过的模型），再看 config.toml
 #    为什么不能只读 config：Codex 可以按次 -m 覆盖；config 是"默认"，不是"这次用的"。
 if [ -z "$info" ] && [ -d "${CODEX_HOME:-$HOME/.codex}/sessions" ]; then
+  # 路径要同时比「物理路径」与「逻辑路径」：macOS 上 /tmp 是 /private/tmp 的软链，
+  # git 给的是 /private/tmp/...，而 Codex 记录里写的是 /tmp/... —— 只比一种会漏。
   repo="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
+  repo_phys="$(cd "$repo" 2>/dev/null && pwd -P || echo "$repo")"
   newest=""
   while IFS= read -r f; do
     cwd=$(head -c 4000 "$f" 2>/dev/null | grep -o '"cwd":"[^"]*"' | head -1 | sed 's/.*:"//; s/"$//')
+    [ -n "$cwd" ] || continue
+    # 两边都归一成物理路径再比：macOS 的 /tmp 是 /private/tmp 的软链，
+    # git 给 /private/tmp/...，记录里写 /tmp/... —— 只比字面会漏。
+    cwd_phys="$(cd "$cwd" 2>/dev/null && pwd -P || echo "$cwd")"
+    case "$cwd_phys" in
+      "$repo_phys"|"$repo_phys"/*) newest="$f"; break ;;
+    esac
     case "$cwd" in
       "$repo"|"$repo"/*) newest="$f"; break ;;
     esac

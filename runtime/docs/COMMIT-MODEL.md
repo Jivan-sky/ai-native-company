@@ -76,4 +76,7 @@ Co-Authored-By: GPT-6.3 Astra (gpt-6.3-astra) <noreply@anthropic.com>
 1. **Codex 走 config 兜底时可能不准**：如果这次是 `codex -m 别的模型` 起的、且本仓库没有对应的 rollout，署名会写成 config 默认值。核对脚本在这种情况会报不一致——以它为准。
 2. **旧提交不会改**：历史里的 `GPT-6` / `DeepSeek` 还在（改历史要 force-push）。
 3. **模型换了但署名没换**：hook 只在提交时写一次；一个会话中途换模型，署名反映的是提交那一刻的探测结果。
-4. **换机器要重装**：`~/.config/git/hooks` 是机器级配置，不随仓库走。
+4. **`git commit --no-verify` 会跳过 hook**：那种提交没有署名，核对脚本会报"没有 Co-Authored-By"。
+5. **路径软链已处理**：macOS 的 `/tmp` 是 `/private/tmp` 的软链，git 与 Codex 记录写法不同 ——
+   探测时两边都归一成物理路径再比（2026-12-13 修，有假 rollout 用例验证）。
+6. **换机器要重装**：`~/.config/git/hooks` 是机器级配置，不随仓库走。
