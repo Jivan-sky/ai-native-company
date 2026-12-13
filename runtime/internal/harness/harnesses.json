@@ -121,6 +121,24 @@
         "shard_glob": "session.v*.jsonl.zstd"
       },
       "note": "读取器 = dsh-jsonl（2026-11-09 在本机真记录上验过形状）。主记录是 **zstd 压缩**的 jsonl；本仓库零第三方依赖，所以**借宿主上的 `zstd -dc`** 流式解压，不落临时文件。找不到 zstd 就如实报「这条没读」，不返回 0 消耗。事件形状（实测）：头部 `type=session`（id/cwd/createdAt，字段在顶层）；`turn/start` / `user/message` / `assistant/message`（usage: inputTokens/outputTokens/cacheReadTokens/cacheWriteTokens）/ `tool/call`（callId、name、arguments 是**字符串套 JSON**）/ `tool/result`（message.isError + meta.cwd）/ `turn/end`（reason.kind）；时间戳是 epoch 毫秒。目录名规则实测 7 例（`D:\\my_project` → `--D-my_project--`）。**未覆盖**：记录里没有金额也没有价格表 → 只出用量（UnknownCost）；子 agent 是独立会话文件（parentSession 指回母会话），本读取器不做归属。"
+    },
+    {
+      "id": "antigravity",
+      "agent_types": [
+        "antigravity"
+      ],
+      "display": "AntiGravity",
+      "root_env": [],
+      "root_dir": ".gemini/antigravity",
+      "record_format": "none",
+      "session_handle": "conversation-id",
+      "reader": "",
+      "layout": {
+        "dir_rule": "fixed",
+        "projects_dir": "",
+        "main_file": ""
+      },
+      "note": "**只登记、暂无读取器**（2026-12-13 本机实测）。AntiGravity 不落 jsonl 逐轮对话：它落 SQLite `conversation_summaries.db`（会话摘要）、`pricing_ledger_v1.json`（每次调用一条：模型/输入/输出/缓存/思考 token，可算钱）、`token_usage_archive_v2.json`（按天汇总）。驱动它有现成 CLI `~/.gemini/antigravity/bin/agentapi`（new-conversation / send-message / get-conversation-metadata）。所以接入分三级：① **CLI 参与 loop**（可做，走 anc 命令，不依赖记录）；② **用量/成本读**（ledger 可读，尚未接线）；③ **逐轮轨迹读**（无 jsonl，要写 SQLite/ledger 适配器，未做）。trail 对这一家会如实报'原生记录找不到'，不当 0 消耗。"
     }
   ]
 }
