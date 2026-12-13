@@ -2,6 +2,9 @@ package exp
 
 import (
 	"errors"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -100,5 +103,43 @@ func TestRetireRequiresWhy(t *testing.T) {
 	}
 	if e.Status != StatusRetired {
 		t.Fatalf("状态该是 retired，拿到 %s", e.Status)
+	}
+}
+
+// 六格「判断序列」要能往返：存进去、读回来、渲染进 SKILL.md。
+func TestExperienceSixFieldsRoundTrip(t *testing.T) {
+	v := t.TempDir()
+	e, err := Add(v, Experience{
+		ID: "exp-six", Title: "销售异议处理", Claim: "先复述再报价",
+		Scope: "销售/报价", From: []string{"case:T-1"}, By: "alice",
+		Situation: "客户嫌贵", Signals: "连问三次折扣", Decision: "先确认预算口径",
+		Action: "复述预算再给区间", Counterexample: "客户已明确砍价到底价时不必再问",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Approve(v, e.ID, "bob", "可复用"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Deploy(v, e.ID, "bob"); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(filepath.Join(v, "skills", e.ID, "SKILL.md"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := string(raw)
+	for _, want := range []string{"## 情境", "## 信号", "## 判断", "## 动作", "## 反例", "先确认预算口径"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("SKILL.md 缺 %q：\n%s", want, text)
+		}
+	}
+	// 读回来六格还在
+	got, err := Get(v, e.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Signals != "连问三次折扣" || got.Counterexample == "" {
+		t.Fatalf("读回来六格丢了：%+v", got)
 	}
 }

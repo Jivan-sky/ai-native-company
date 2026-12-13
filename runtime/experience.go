@@ -48,6 +48,11 @@ func cmdExperience(args []string) int {
 	from := fs.String("from", "", "出处：事件 id 或 文件:行号，逗号分隔")
 	by := fs.String("by", "", "谁")
 	why := fs.String("why", "", "为什么")
+	situation := fs.String("situation", "", "情境：当时在什么场景（六格之一）")
+	signals := fs.String("signals", "", "信号：看到了什么才这么判断")
+	decision := fs.String("decision", "", "判断：据此决定什么")
+	action := fs.String("action", "", "动作：具体怎么做")
+	counter := fs.String("counterexample", "", "反例：什么情况下这个判断是错的")
 	asJSON := fs.Bool("json", false, "输出 JSON")
 
 	flagArgs, pos := splitArgs(args[1:], map[string]bool{})
@@ -70,7 +75,9 @@ func cmdExperience(args []string) int {
 	case "add":
 		var e exp.Experience
 		e, err = exp.Add(*vault, exp.Experience{ID: *id, Title: *title, Claim: *claim,
-			Scope: *scope, From: splitComma(*from), By: *by})
+			Scope: *scope, From: splitComma(*from), By: *by,
+			Situation: *situation, Signals: *signals, Decision: *decision,
+			Action: *action, Counterexample: *counter})
 		out = e
 	case "approve":
 		out, err = exp.Approve(*vault, *id, *by, *why)
