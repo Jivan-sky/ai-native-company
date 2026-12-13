@@ -73,6 +73,18 @@ func renderSkill(e Experience) string {
 	fmt.Fprintf(&b, "from: %s\n", strings.Join(e.From, ", "))
 	b.WriteString("---\n\n")
 	fmt.Fprintf(&b, "# %s\n\n%s\n", e.Title, e.Claim)
+	// 六格按"判断序列"排：情境→信号→判断→动作→反例；空的不出空标题。
+	section := func(title, body string) {
+		if strings.TrimSpace(body) == "" {
+			return
+		}
+		fmt.Fprintf(&b, "\n## %s\n\n%s\n", title, body)
+	}
+	section("情境", e.Situation)
+	section("信号", e.Signals)
+	section("判断", e.Decision)
+	section("动作", e.Action)
+	section("反例", e.Counterexample)
 	if e.Note != "" {
 		fmt.Fprintf(&b, "\n## 备注\n\n%s\n", e.Note)
 	}

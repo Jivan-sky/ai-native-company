@@ -24,6 +24,7 @@ const distillUsage = `anc distill —— 可沉淀候选与草稿
   anc distill ls <vault> [--limit 50] [--json]
   anc distill draft <vault> <case> [--name <技能名>] [--force]
   anc distill check <vault> <技能名> [--json]
+  anc distill from-trail --trail <trail.json> [--session <id>]   # 抽事实包，不写经验
 
 口径：
   · 候选 = timeline 里**最后一条是绿档**（done）的 case；running / blocked / failed 不算。
@@ -60,6 +61,8 @@ func cmdDistill(args []string) int {
 		return cmdDistillDraft(args[1:])
 	case "check":
 		return cmdDistillCheck(args[1:])
+	case "from-trail":
+		return cmdDistillFromTrail(args[1:])
 	}
 	fmt.Fprintf(os.Stderr, "错误：不认识子命令 %q\n\n", args[0])
 	fmt.Fprint(os.Stderr, distillUsage)

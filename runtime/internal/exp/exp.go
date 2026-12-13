@@ -57,6 +57,13 @@ type Experience struct {
 	At             string // 最近一次状态变更
 	Version        int    // 部署版本：每次 deploy +1
 	Note           string
+	// 六格「判断序列」——代码只搬运，不替人判断：情境 → 信号 → 判断 → 动作 → 反例。
+	// 空着不拦 approve/deploy（经验允许只记结论）；缺哪格就是缺哪格，不编。
+	Situation      string
+	Signals        string
+	Decision       string
+	Action         string
+	Counterexample string
 }
 
 // 台账的一行。
@@ -312,6 +319,15 @@ func render(e Experience) string {
 		fmt.Fprintf(&b, "approved_digest: %s\n", e.ApprovedDigest)
 	}
 	fmt.Fprintf(&b, "at: %s\nversion: %d\n", e.At, e.Version)
+	// 六格：单行写进 frontmatter（空的不写，读回来就是空）
+	for _, kv := range [][2]string{
+		{"situation", e.Situation}, {"signals", e.Signals}, {"decision", e.Decision},
+		{"action", e.Action}, {"counterexample", e.Counterexample},
+	} {
+		if strings.TrimSpace(kv[1]) != "" {
+			fmt.Fprintf(&b, "%s: %s\n", kv[0], oneLine(kv[1]))
+		}
+	}
 	fmt.Fprintf(&b, "from: %s\n", strings.Join(e.From, ", "))
 	if len(e.Evidence) > 0 {
 		fmt.Fprintf(&b, "evidence: %s\n", strings.Join(e.Evidence, ", "))
@@ -350,6 +366,16 @@ func parse(s string) (Experience, error) {
 			e.Status = v
 		case "scope":
 			e.Scope = v
+		case "situation":
+			e.Situation = v
+		case "signals":
+			e.Signals = v
+		case "decision":
+			e.Decision = v
+		case "action":
+			e.Action = v
+		case "counterexample":
+			e.Counterexample = v
 		case "by":
 			e.By = v
 		case "approved_by":
@@ -400,4 +426,11 @@ func parse(s string) (Experience, error) {
 		e.Claim = rest
 	}
 	return e, nil
+}
+
+// oneLine 把多行压成一行：frontmatter 是键值对，换行会把文件写坏。
+func oneLine(s string) string {
+	s = strings.ReplaceAll(s, "\r", " ")
+	s = strings.ReplaceAll(s, "\n", " / ")
+	return strings.TrimSpace(s)
 }
