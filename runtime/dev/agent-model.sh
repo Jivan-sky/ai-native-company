@@ -6,7 +6,7 @@
 # 到底跑的是哪个版本。这个脚本把「真实模型 id」从各自的本机配置/会话记录里读出来。
 #
 # 用法：
-#   bash dev/agent-model.sh            # 打印 "GPT-6.3 Astra (gpt-6.3-astra)"
+#   bash dev/agent-model.sh            # 打印 "OpenAI GPT-6.3 Astra (gpt-6.3-astra)"
 #   bash dev/agent-model.sh --trailer  # 打印完整的 Co-Authored-By 行
 #
 # 覆盖：ANC_CO_AUTHOR="..." 直接指定，优先于一切探测。
@@ -16,20 +16,27 @@ mode="display"
 case "${1:-}" in
   --trailer) mode="trailer" ;;
   --id)      mode="id" ;;
+  --apply)   mode="apply" ;;
 esac
 
 display_of() {
+  # 显示名 = **公司 + 型号**：署名要回答"这是谁家的模型"。
+  # 只写产品名（Claude / GPT）会让读的人以为那就是公司。
   case "$1" in
-    # 显示名以「模型选择器里的名字」为准：deepseek-flash 这一路线上显示为
-    # DeepSeek-V4.1-Flash（2026-12-13 从 dsh 的模型目录读到）。别按 id 猜版本。
+    # 型号以模型目录为准（deepseek-flash 在 dsh 里显示为 DeepSeek-V4.1-Flash）。
     deepseek-flash)    echo "DeepSeek V4.1 Flash" ;;
     deepseek-v4-flash) echo "DeepSeek V4 Flash" ;;
     deepseek-v4)       echo "DeepSeek V4" ;;
-    gpt-6.3-astra)     echo "GPT-6.3 Astra" ;;
-    gpt-6.3)           echo "GPT-6.3" ;;
-    gpt-6)             echo "GPT-6" ;;
-    claude-opus-5-5)   echo "Claude Opus 5.5" ;;
-    claude-fable-5)    echo "Claude Fable 5" ;;
+    gpt-6.3-astra)     echo "OpenAI GPT-6.3 Astra" ;;
+    gpt-6.3)           echo "OpenAI GPT-6.3" ;;
+    gpt-6)             echo "OpenAI GPT-6" ;;
+    claude-opus-5-5)   echo "Anthropic Claude Opus 5.5" ;;
+    claude-opus-5)     echo "Anthropic Claude Opus 5" ;;
+    claude-fable-5)    echo "Anthropic Claude Fable 5" ;;
+    claude-fable-5.1)  echo "Anthropic Claude Fable 5.1" ;;
+    gemini-*)          echo "Google ${1}" ;;
+    glm-*)             echo "Zhipu ${1}" ;;
+    kimi-*)            echo "Moonshot ${1}" ;;
     *)                 echo "" ;;
   esac
 }
@@ -115,6 +122,73 @@ vendor_domain() {
 }
 model_id="$(echo "$info" | sed -n 's/.*(\([^)]*\))$/\1/p')"
 domain="$(vendor_domain "$model_id")"
+
+if [ "$mode" = "apply" ] && [ -n "${2:-}" ]; then
+  python3 - "$2" "$info" "$domain" <<'PY2'
+import re, sys
+path, detected, domain = sys.argv[1], sys.argv[2], sys.argv[3]
+
+# 厂商 → (公司名, 邮箱域)。只用于「显示哪家公司」，不写任何人名。
+VENDOR = [
+    (("claude",),              "Anthropic", "anthropic.com"),
+    (("gpt", "o1", "o3", "o4", "codex"), "OpenAI", "openai.com"),
+    (("deepseek",),            "DeepSeek",  "deepseek.com"),
+    (("gemini", "gemma"),      "Google",    "google.com"),
+    (("glm", "chatglm"),       "Zhipu",     "zhipuai.cn"),
+    (("kimi", "moonshot"),     "Moonshot",  "moonshot.cn"),
+]
+def vendor_of(mid):
+    for prefixes, name, dom in VENDOR:
+        if any(mid.startswith(p) for p in prefixes):
+            return name, dom
+    return None, None
+
+LINE = re.compile(r'^\s*Co-Authored-By:\s*(?P<disp>.*?)\s*(?:\((?P<id>[a-z0-9.\-]+)\))?\s*<(?P<mail>[^>]+)>\s*$', re.I)
+AI   = re.compile(r'^\s*Co-Authored-By:\s*(Anthropic|Claude|OpenAI|GPT|DeepSeek|Google|Gemini|Zhipu|GLM|Kimi|Moonshot|AI|Assistant)\b', re.I)
+
+def canonical(existing_line):
+    """已有精确 id → 以它为准，只把显示名规范成「公司 + 型号」、邮箱换成厂商域。"""
+    m = LINE.match(existing_line)
+    if not m or not m.group("id"):
+        return None
+    disp, mid = m.group("disp").strip(), m.group("id")
+    company, dom = vendor_of(mid)
+    if company is None:
+        return None
+    # 去掉可能已经写了的公司前缀，避免 "Anthropic Anthropic ..."
+    for _, name, _ in VENDOR:
+        if disp.startswith(name + " "):
+            disp = disp[len(name) + 1:]
+            break
+    return f"Co-Authored-By: {company} {disp} ({mid}) <noreply@{dom}>"
+
+body = open(path).read()
+lines = body.splitlines()
+idx = [i for i, l in enumerate(lines) if AI.match(l)]
+want = f"Co-Authored-By: {detected} <noreply@{domain}>"
+if idx:
+    canon = canonical(lines[idx[-1]])
+    if canon:
+        want = canon
+    for i in idx:
+        lines[i] = want
+    seen = False
+    out = []
+    for l in lines:
+        if AI.match(l):
+            if seen:
+                continue
+            seen = True
+        out.append(l)
+    lines = out
+else:
+    if lines and lines[-1].strip() != "":
+        lines.append("")
+    lines.append(want)
+open(path, "w").write("\n".join(lines) + "\n")
+PY2
+  exit 0
+fi
 
 case "$mode" in
   trailer) echo "Co-Authored-By: $info <noreply@$domain>" ;;

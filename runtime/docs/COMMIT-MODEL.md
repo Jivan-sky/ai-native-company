@@ -13,15 +13,19 @@ Co-Authored-By: <厂商> <版本> (<模型 id>) <noreply@anthropic.com>
 
 ```
 Co-Authored-By: DeepSeek V4.1 Flash (deepseek-flash) <noreply@deepseek.com>
-Co-Authored-By: GPT-6.3 Astra (gpt-6.3-astra) <noreply@openai.com>
-Co-Authored-By: Claude Opus 5.5 (claude-opus-5-5) <noreply@anthropic.com>
+Co-Authored-By: OpenAI GPT-6.3 Astra (gpt-6.3-astra) <noreply@openai.com>
+Co-Authored-By: Anthropic Claude Opus 5.5 (claude-opus-5-5) <noreply@anthropic.com>
 ```
 
 **邮箱域按厂商**：Claude→anthropic.com、GPT→openai.com、DeepSeek→deepseek.com、
 Gemini→google.com、智谱→zhipuai.cn、Kimi→moonshot.cn；**不认识的写 localhost，不冒充**。
 （早期提交里 DeepSeek 的署名用了 anthropic.com，是模板遗留；历史不改。）
 
-模型 id 是**机器可核**的那半；显示名给人看，以模型目录为准（不按 id 猜版本）。
+三段的读法：**公司**（Anthropic / OpenAI / DeepSeek）、**型号**、**模型 id**（机器可核）。
+**只写公司，不写任何人名**（CEO、创始人都不出现）；显示名以模型目录为准，不按 id 猜版本。
+
+升级规则：已有精确 id（如 CC 写的 `Claude Opus 5.5 (claude-opus-5-5)`）→ **保留 id**，
+只补公司前缀与厂商邮箱；只有泛署名（`GPT-6` / `DeepSeek`）才整行替换。
 
 ## 二、自动写入（全局 hook）
 
