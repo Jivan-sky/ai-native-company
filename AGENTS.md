@@ -1,0 +1,51 @@
+# 本仓库的协作约定（Agent 必读）
+
+> 优先级：用户当次指令 > 本文件 > 全局 `~/.dsh/AGENTS.md`。
+> 本文件只写**本仓库特有的**约定，不重复全局守则。
+
+## 1. 提交署名：写清**真实模型**，不要只写厂商
+
+历史里已经出现过 `Co-Authored-By: GPT-6` 和 `Co-Authored-By: DeepSeek` ——
+同一仓库两种精度，读历史的人分不清跑的是哪个版本（Claude Code 写的是 `Claude Opus 5.5`）。
+
+**统一格式**（模型 id 放在括号里）：
+
+```
+Co-Authored-By: <显示名> (<模型 id>) <noreply@anthropic.com>
+```
+
+例：
+
+```
+Co-Authored-By: GPT-6.3 Astra (gpt-6.3-astra) <noreply@anthropic.com>
+Co-Authored-By: DeepSeek Flash (deepseek-flash) <noreply@anthropic.com>
+Co-Authored-By: Claude Opus 5.5 (claude-opus-5-5) <noreply@anthropic.com>
+```
+
+**怎么拿到**：
+
+```bash
+bash runtime/dev/agent-model.sh --trailer   # 探测当前 agent 的真实模型
+bash runtime/dev/install-hooks.sh           # 装 git hook：自动写/纠正这一行
+```
+
+hook 的规则：已有精确署名 → 不动；只有泛署名（DeepSeek / GPT-6 / AI）→ 换成精确；
+一行都没有 → 追加。临时关掉：`ANC_NO_TRAILER=1`。
+
+**为什么用 hook 而不是靠自觉**：署名人手写两遍必然走样；能机器判的东西不要靠记忆。
+
+## 2. 分支与合并
+
+`feature/<主题>` 分支 → `merge --no-ff` 进 main → **删本地分支，同时删远端分支**
+（`git push origin --delete <分支>`）。只删本地会让远端堆一列已合并的残枝。
+
+## 3. 验证先行
+
+合并前跑 `bash runtime/dev/dev.sh all`（gofmt / vet / test / 六目标交叉编译 / 烟测 / 脱敏 / authz）。
+没亲手跑过的，不许在提交或回复里写成"已验证"。
+
+## 4. 文档位置
+
+- 规格与决策：`docs/SPEC/`
+- 运行层设计：`runtime/DESIGN.md`
+- 议题分诊与关单证据：`runtime/docs/ISSUE-TRIAGE.md`、`runtime/docs/ISSUE-CLOSEOUTS.md`

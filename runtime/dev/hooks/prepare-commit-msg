@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+# prepare-commit-msg —— 把「真实模型」写进 Co-Authored-By，各处一致。
+#
+# 背景：Claude Code 自己会写 "Claude Opus 5.5"，Codex 写 "GPT-6"，DSH 写 "DeepSeek"。
+# 同一个仓库里两种精度，读历史的人分不清跑的是哪个版本。
+#
+# 规则（只动 trailer 这一行，不改正文）：
+#   1 已经有精确的（带 model id 括号）→ 不动
+#   2 有泛的（DeepSeek / GPT-6 / AI）→ 换成精确的
+#   3 一行都没有 → 追加
+#
+# 关掉：ANC_NO_TRAILER=1（提交前设一下）
+set -u
+file="${1:-}"
+[ -n "$file" ] || exit 0
+[ "${ANC_NO_TRAILER:-0}" = "1" ] && exit 0
+
+# merge 提交也有 body，同样处理（保持一条线里署名一致）
+here="$(cd "$(dirname "$0")" && pwd)"
+root="$(git rev-parse --show-toplevel 2>/dev/null || true)"
+[ -n "$root" ] || exit 0
+script="$root/runtime/dev/agent-model.sh"
+[ -f "$script" ] || script="$root/dev/agent-model.sh"
+[ -f "$script" ] || exit 0
+trailer="$(bash "$script" --trailer 2>/dev/null || true)"
+[ -n "$trailer" ] || exit 0
+
+python3 - "$file" "$trailer" <<'PY'
+import sys, re
+path, trailer = sys.argv[1], sys.argv[2]
+with open(path) as f:
+    body = f.read()
+
+exact = re.compile(r'^Co-Authored-By:\s*.+\((?:[a-z0-9.\-]+)\)\s*<[^>]+>\s*$', re.M | re.I)
+generic = re.compile(r'^Co-Authored-By:\s*(?:DeepSeek|GPT-?[0-9.]*|AI|Assistant)\s*<[^>]+>\s*$', re.M | re.I)
+lines = body.splitlines()
+
+if exact.search(body):
+    sys.exit(0)                      # 已经是精确的，不动
+m = generic.search(body)
+if m:
+    body = generic.sub(trailer, body, count=1)
+else:
+    if lines and lines[-1].strip() != "":
+        body = body.rstrip("\n") + "\n\n" + trailer + "\n"
+    else:
+        body = body.rstrip("\n") + "\n" + trailer + "\n"
+with open(path, "w") as f:
+    f.write(body)
+PY
