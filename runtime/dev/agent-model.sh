@@ -101,8 +101,23 @@ if [ -z "$info" ]; then
   info="未知模型 (unknown-model)"
 fi
 
+# 邮箱域跟着**厂商**走：GPT 的署名写 anthropic.com 是误导（读的人会以为这条是 Claude 写的）
+vendor_domain() {
+  case "$1" in
+    claude*)             echo "anthropic.com" ;;
+    gpt*|o1*|o3*|o4*|codex*) echo "openai.com" ;;
+    deepseek*)           echo "deepseek.com" ;;
+    gemini*|gemma*)      echo "google.com" ;;
+    glm*|chatglm*)       echo "zhipuai.cn" ;;
+    kimi*|moonshot*)     echo "moonshot.cn" ;;
+    *)                   echo "localhost" ;;   # 不认识就不冒充任何厂商
+  esac
+}
+model_id="$(echo "$info" | sed -n 's/.*(\([^)]*\))$/\1/p')"
+domain="$(vendor_domain "$model_id")"
+
 case "$mode" in
-  trailer) echo "Co-Authored-By: $info <noreply@anthropic.com>" ;;
+  trailer) echo "Co-Authored-By: $info <noreply@$domain>" ;;
   id)      echo "$info" | sed -n 's/.*(\([^)]*\))$/\1/p' ;;
   *)       echo "$info" ;;
 esac

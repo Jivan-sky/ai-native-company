@@ -12,10 +12,14 @@ Co-Authored-By: <厂商> <版本> (<模型 id>) <noreply@anthropic.com>
 例：
 
 ```
-Co-Authored-By: DeepSeek V4.1 Flash (deepseek-flash) <noreply@anthropic.com>
-Co-Authored-By: GPT-6.3 Astra (gpt-6.3-astra) <noreply@anthropic.com>
+Co-Authored-By: DeepSeek V4.1 Flash (deepseek-flash) <noreply@deepseek.com>
+Co-Authored-By: GPT-6.3 Astra (gpt-6.3-astra) <noreply@openai.com>
 Co-Authored-By: Claude Opus 5.5 (claude-opus-5-5) <noreply@anthropic.com>
 ```
+
+**邮箱域按厂商**：Claude→anthropic.com、GPT→openai.com、DeepSeek→deepseek.com、
+Gemini→google.com、智谱→zhipuai.cn、Kimi→moonshot.cn；**不认识的写 localhost，不冒充**。
+（早期提交里 DeepSeek 的署名用了 anthropic.com，是模板遗留；历史不改。）
 
 模型 id 是**机器可核**的那半；显示名给人看，以模型目录为准（不按 id 猜版本）。
 
