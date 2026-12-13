@@ -59,6 +59,10 @@ func Collect(vault, caseID, repo string) (Trace, error) {
 		if strings.HasPrefix(r, "session:") {
 			t.Sessions = append(t.Sessions, strings.TrimPrefix(r, "session:"))
 		}
+		// 结账时 --commit 落的 `commit:<sha>` 也认：不用 --repo 也能看见"改了哪一次"
+		if strings.HasPrefix(r, "commit:") {
+			t.Commits = append(t.Commits, strings.TrimPrefix(r, "commit:"))
+		}
 	}
 	t.Sessions = uniq(t.Sessions)
 

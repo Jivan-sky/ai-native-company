@@ -28,6 +28,22 @@
 2. **技能名要唯一。** `distill draft --name` 撞已有正式技能会直接拒（"已经有正式技能正文"）。
    实验脚本用 `exp-q3-diff-<HHMMSS>` 避免踩这个。
 
+## 二点五、自动绑定：任务 ↔ 会话 ↔ 提交（2026-12-13）
+
+三条命令各自带一样，结账时自动并进 `refs`，`anc case trace` 就能串起来：
+
+```bash
+anc task pull <vault> --who codexbot --session codex-live-777   # 会话
+anc agent beat <vault> codexbot --session codex-live-777        # 心跳也能报
+anc task settle <vault> <id> --by dshbot --commit <sha>         # 提交
+```
+
+settle 之后 refs 里会有 `session:codex-live-777 commit:<sha>`，
+`anc case trace <vault> <id>` 直接显示会话与提交。
+
+**提交不自动猜 HEAD**：结账常发生在提交之前，猜出来会绑到上一次提交。
+所以 `--commit` 必须显式给；没给就在 gaps 里留着"没提交指针"。
+
 ## 三、可复跑
 
 ```bash

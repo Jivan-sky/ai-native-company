@@ -80,6 +80,7 @@ func cmdAgentBeat(args []string) int {
 	status := fs.String("status", "", "自报状态（running / idle / blocked / failed；认不出的照收）")
 	task := fs.String("task", "", "当前在做的 task id")
 	note := fs.String("note", "", "一句话说明")
+	session := fs.String("session", "", "会话 id（pull 没给 --session 时用它）")
 	flagArgs, posArgs := splitArgs(args, map[string]bool{})
 	if err := fs.Parse(flagArgs); err != nil {
 		return 2
@@ -116,6 +117,7 @@ func cmdAgentBeat(args []string) int {
 	h, err := st.BeatAgent(hot.AgentHeartbeat{
 		Slug: a.Slug, Status: strings.TrimSpace(*status),
 		TaskID: strings.TrimSpace(*task), Note: strings.TrimSpace(*note),
+		Session: strings.TrimSpace(*session),
 	})
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "心跳没记上：%v\n", err)
