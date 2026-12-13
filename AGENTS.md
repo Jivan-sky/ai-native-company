@@ -18,7 +18,7 @@ Co-Authored-By: <显示名> (<模型 id>) <noreply@anthropic.com>
 
 ```
 Co-Authored-By: GPT-6.3 Astra (gpt-6.3-astra) <noreply@anthropic.com>
-Co-Authored-By: DeepSeek Flash (deepseek-flash) <noreply@anthropic.com>
+Co-Authored-By: DeepSeek V4.1 Flash (deepseek-flash) <noreply@anthropic.com>
 Co-Authored-By: Claude Opus 5.5 (claude-opus-5-5) <noreply@anthropic.com>
 ```
 
