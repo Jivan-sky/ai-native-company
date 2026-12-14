@@ -452,3 +452,91 @@ func oneLine(s string) string {
 	s = strings.ReplaceAll(s, "\n", " / ")
 	return strings.TrimSpace(s)
 }
+
+// UsageFile 是「谁用了哪条经验」的追加式台账。
+//
+// 为什么要单独一份：`ledger.jsonl` 记的是**状态机**（谁提、谁批、谁部署），
+// 代表「这条经验被生产出来了」；能不能算「组织能力」，看的是它后来**被用过**没有。
+// 两件事分开记，才不会把"部署"当成"复用"（P3 的判据就靠这份文件）。
+const UsageFile = "usage.jsonl"
+
+// Use 是一次「某条已部署经验被某次任务真的用到」的记录。
+type Use struct {
+	At      string `json:"at"`
+	ID      string `json:"id"`
+	By      string `json:"by"`
+	Task    string `json:"task,omitempty"`
+	Note    string `json:"note,omitempty"`
+	Harness string `json:"harness,omitempty"`
+	Model   string `json:"model,omitempty"`
+}
+
+// RecordUse 记一条使用。只有 deployed 的经验能被"用"——没部署的不在 skill 里，
+// 用了多半是引用错 id，宁可报错也不要记成一次回流。
+// 同一 (id, task, by) 重复调用只记一次（settle 会重投）。
+func RecordUse(vault string, u Use) (Use, error) {
+	u.ID, u.By = strings.TrimSpace(u.ID), strings.TrimSpace(u.By)
+	u.Task = strings.TrimSpace(u.Task)
+	if u.ID == "" {
+		return Use{}, errors.New("use 需要 --id（哪条经验）")
+	}
+	if u.By == "" {
+		return Use{}, errors.New("use 必须写 --by（谁用的）")
+	}
+	e, err := Get(vault, u.ID)
+	if err != nil {
+		return Use{}, err
+	}
+	if e.Status != StatusDeployed {
+		return Use{}, fmt.Errorf("%w（当前 %s）—— 只有已部署的经验才谈得上被用", ErrBadState, e.Status)
+	}
+	if existing, err := Uses(vault); err == nil {
+		for _, x := range existing {
+			// 同一条任务用了同一条经验 = 一件事，记一次；谁记的都算
+			if x.ID == u.ID && x.Task == u.Task && u.Task != "" {
+				return x, nil
+			}
+		}
+	}
+	if u.At == "" {
+		u.At = time.Now().Format(time.RFC3339)
+	}
+	if u.Harness == "" && u.Model == "" {
+		pi := prov.Detect(u.By)
+		u.Harness, u.Model = pi.Harness, pi.Model
+	}
+	f, err := os.OpenFile(filepath.Join(dirOf(vault), UsageFile), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+	if err != nil {
+		return Use{}, err
+	}
+	defer f.Close()
+	b, _ := json.Marshal(u)
+	if _, err := f.Write(append(b, '\n')); err != nil {
+		return Use{}, err
+	}
+	return u, nil
+}
+
+// Uses 读回全部使用记录；文件不存在 = 还没人用过（不是错误）。
+func Uses(vault string) ([]Use, error) {
+	b, err := os.ReadFile(filepath.Join(dirOf(vault), UsageFile))
+	if err != nil {
+		if os.IsNotExist(err) {
+			return nil, nil
+		}
+		return nil, err
+	}
+	var out []Use
+	for _, line := range strings.Split(string(b), "\n") {
+		line = strings.TrimSpace(line)
+		if line == "" {
+			continue
+		}
+		var u Use
+		if err := json.Unmarshal([]byte(line), &u); err != nil {
+			continue // 坏行跳过，不把整份台账读崩
+		}
+		out = append(out, u)
+	}
+	return out, nil
+}

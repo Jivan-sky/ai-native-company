@@ -65,6 +65,20 @@ def vault_metrics(vault):
             except OSError:
                 pass
         reuse[eid] = n
+    # 使用台账（P3 的判据）：`experiences/usage.jsonl` 里「哪条经验被哪次任务用过」
+    used_ids, use_events = set(), 0
+    for uf in glob.glob(os.path.join(vault, "experiences", "usage.jsonl")):
+        for line in open(uf):
+            line = line.strip()
+            if not line:
+                continue
+            try:
+                u = json.loads(line)
+            except ValueError:
+                continue
+            if u.get("task"):
+                use_events += 1
+                used_ids.add(u.get("id", ""))
     six = 0
     for p in ex:
         s = open(p).read()
@@ -83,10 +97,13 @@ def vault_metrics(vault):
         "audit_actions": dict(collections.Counter(e.get("action") for e in au)),
         "experiences": len(ex),
         "experiences_with_sixgrid": six,
-        "experience_cited_by_others": reuse,
+        "experience_mentions_elsewhere": reuse,
+        "experience_usage_events": use_events,
+        "experience_used_by_task": sorted(x for x in used_ids if x),
         "experience_with_approval": sum(
             1 for p in ex if re.search(r"^approved_by:", open(p).read(), re.M)),
         "grants": len(glob.glob(os.path.join(vault, "grants", "*"))),
+        "approval_receipts": len(glob.glob(os.path.join(vault, "decisions", "*.json"))),
         "approvals_dir": os.path.isdir(os.path.join(vault, "approvals")),
         "members": len(glob.glob(os.path.join(vault, "members", "*"))),
         "roles": len(glob.glob(os.path.join(vault, "roles", "*"))),
@@ -147,11 +164,11 @@ def main():
         v["timeline_entries"], v["timeline_with_harness"], v["timeline_with_model"],
         v["timeline_with_session_ref"], v["timeline_with_commit_ref"]))
     print("  audit       %d 条；harness %d、model %d" % (v["audit_entries"], v["audit_with_harness"], v["audit_with_model"]))
-    print("  经验        %d 条（六格 %d）；有 approved_by %d；被他人引用 %s" % (
+    print("  经验        %d 条（六格 %d）；有 approved_by %d；被任务用过 %d 次 / %d 条 %s" % (
         v["experiences"], v["experiences_with_sixgrid"], v["experience_with_approval"],
-        v["experience_cited_by_others"]))
-    print("  决策权      grants %d、members %d、roles %d、approvals 目录 %s" % (
-        v["grants"], v["members"], v["roles"], "有" if v["approvals_dir"] else "无"))
+        v["experience_usage_events"], len(v["experience_used_by_task"]), v["experience_used_by_task"]))
+    print("  决策权      grants %d、成员的审批回执 %d、members %d、roles %d" % (
+        v["grants"], v["approval_receipts"], v["members"], v["roles"]))
     if "knowledge" in out:
         k = out["knowledge"]
         print("  知识卡      %d 篇；source %d；reviewed_at %d" % (k["notes"], k["with_source"], k["with_reviewed_at"]))

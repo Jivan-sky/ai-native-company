@@ -25,6 +25,7 @@ const experienceUsage = `anc experience —— 经验对象（候选 → 确认 
   anc experience reject  --vault D --id ID --by WHO --why W
   anc experience retire  --vault D --id ID --by WHO --why W
   anc experience rollback --vault D --id ID --by WHO     # 内容回到上一版（版本号继续往前走）
+  anc experience use     --vault D --id ID --by WHO [--task ID] [--note N]   # 记「这条经验被哪次任务用了」
   anc experience list    --vault D [--json]
 
 纪律：
@@ -53,6 +54,8 @@ func cmdExperience(args []string) int {
 	decision := fs.String("decision", "", "判断：据此决定什么")
 	action := fs.String("action", "", "动作：具体怎么做")
 	counter := fs.String("counterexample", "", "反例：什么情况下这个判断是错的")
+	task := fs.String("task", "", "use 时：哪次任务用了它")
+	useNote := fs.String("note", "", "use 时：一句话说明用了哪一部分")
 	asJSON := fs.Bool("json", false, "输出 JSON")
 
 	flagArgs, pos := splitArgs(args[1:], map[string]bool{})
@@ -89,6 +92,8 @@ func cmdExperience(args []string) int {
 		out, err = exp.Retire(*vault, *id, *by, *why)
 	case "rollback":
 		out, err = exp.Rollback(*vault, *id, *by)
+	case "use":
+		out, err = exp.RecordUse(*vault, exp.Use{ID: *id, By: *by, Task: *task, Note: *useNote})
 	case "list":
 		var list []exp.Experience
 		list, err = exp.List(*vault)
@@ -107,6 +112,8 @@ func cmdExperience(args []string) int {
 		return 0
 	}
 	switch v := out.(type) {
+	case exp.Use:
+		fmt.Printf("已经记下：%s 被 %s 用在 %s\n", v.ID, v.By, firstNonEmpty(v.Task, "（未写任务）"))
 	case exp.Experience:
 		fmt.Printf("%s  %s  v%d  %s\n", v.ID, v.Status, v.Version, v.Title)
 	case []exp.Experience:

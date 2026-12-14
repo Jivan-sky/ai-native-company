@@ -97,3 +97,22 @@ func TestCollectReadsSessionAndCommitRefs(t *testing.T) {
 		t.Fatalf("提交没认出来：%+v", tr.Commits)
 	}
 }
+
+// refs 里的 exp:<id> 要被认成「用了哪条经验」（与 session:/commit: 同等待遇）。
+func TestCollectReadsExperienceRefs(t *testing.T) {
+	v := t.TempDir()
+	if _, err := timeline.Append(v, timeline.Entry{
+		ID: "task-T-3", Case: "T-3", At: "2026-12-14T10:00:00+08:00",
+		Kind: "execution", Status: "done", By: "bob", Title: "t",
+		Refs: []string{"exp:exp-q3-diff", "session:session-abc"},
+	}); err != nil {
+		t.Fatal(err)
+	}
+	tr, err := Collect(v, "T-3", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(tr.Experiences) != 1 || tr.Experiences[0] != "exp-q3-diff" {
+		t.Fatalf("经验引用没认出来：%+v", tr.Experiences)
+	}
+}

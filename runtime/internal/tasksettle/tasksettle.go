@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"anc/internal/exp"
 	"anc/internal/hot"
 	"anc/internal/timeline"
 )
@@ -46,6 +47,10 @@ type Opts struct {
 	// 库里默认关（现有调用方与测试看到的行为不变）；CLI 的 `task settle` 打开它。
 	// 提交不在这里绑 —— 那条只能显式给 --commit。
 	Bind bool
+	// Experience 是「这次任务用了哪些已部署经验」。结账时：
+	//   - 并进 refs（exp:<id>），于是 case trace 能把任务与经验连起来
+	//   - 记一条 usage（谁·哪次任务·什么时候），这是「经验回流」的唯一凭据
+	Experience []string
 }
 
 // ErrStale：请求基于的版本已经不是当前版本（中间有人交接 / 改状态）。
@@ -57,6 +62,9 @@ type Result struct {
 	Entry   timeline.Entry
 	Path    string // 这次写到了哪个文件；Already = true 时为空
 	Already bool   // timeline 里已有同 case 的行，本次没重复写
+	// UseErrs 是「记经验使用」时出的错：结账本身已成，不因为它回滚；
+	// 但要显式报出来，不能让一次没记上的回流悄悄消失。
+	UseErrs []string
 }
 
 // Settle 是「达标」那一步：**先落库，再清热层**。
@@ -93,7 +101,7 @@ func Settle(st Store, vault, id string, o Opts) (Result, error) {
 		return Result{}, err
 	}
 	if already {
-		res := Result{Task: t, Entry: prev, Already: true}
+		res := Result{Task: t, Entry: prev, Already: true, UseErrs: recordUses(vault, id, t.To, o)}
 		if found {
 			// 只补清「我读到的那一版」：中间若有人交接，别把新的一版删掉。
 			if _, err := st.DropCAS(id, t.Version); err != nil {
@@ -170,9 +178,11 @@ func Settle(st Store, vault, id string, o Opts) (Result, error) {
 	if !dropped {
 		// 落库之后才发现版本变了：终态行已经写了（事实不能撤），但热层那一条是别人的现场。
 		// 如实说清，不假装清干净了。
+		res.UseErrs = recordUses(vault, id, t.To, o)
 		return res, fmt.Errorf("库已落（%s），但热层那一条已被别人改动（不是 v%d）—— 没清，去核一下谁在办：%w",
 			path, t.Version, ErrStale)
 	}
+	res.UseErrs = recordUses(vault, id, t.To, o)
 	return res, nil
 }
 
@@ -249,8 +259,29 @@ func firstNonEmpty(vals ...string) string {
 //   - 提交：调用方显式给 --commit 才有（不猜 HEAD）
 //
 // 这两样并进来之后，`anc case trace` 才能把任务、会话、改动串成一条线。
+// recordUses 把「本次结账用到的经验」记进 usage 台账；返回的错由调用方报出。
+func recordUses(vault, task, executor string, o Opts) []string {
+	var errs []string
+	for _, id := range o.Experience {
+		id = strings.TrimSpace(id)
+		if id == "" {
+			continue
+		}
+		by := firstNonEmpty(o.By, executor, "system")
+		if _, err := exp.RecordUse(vault, exp.Use{ID: id, By: by, Task: task}); err != nil {
+			errs = append(errs, fmt.Sprintf("%s：%v", id, err))
+		}
+	}
+	return errs
+}
+
 func settleRefs(t hot.State, o Opts) []string {
 	out := append([]string{}, o.Refs...)
+	for _, id := range o.Experience {
+		if id = strings.TrimSpace(id); id != "" {
+			out = append(out, "exp:"+id)
+		}
+	}
 	if o.Bind {
 		if s := strings.TrimSpace(t.Session); s != "" {
 			out = append(out, "session:"+s)
