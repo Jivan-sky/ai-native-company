@@ -397,4 +397,4 @@ timeline 37 条（+2）；audit 63 条（+1）
 - **度量**：`org-audit.py` 能输出 M2/M5/M6；M7 仍只 2 条可重算闭环
 - **没变的**：M3 reviewed_at=0、M4 溯源覆盖 3%/0%、M5 失败闭环 50%、六格 0/4
 
-**下一道坎**：把 usage 从 demo 任务推到真实任务；把 approvals 接进「经验部署」这一步（现在经验部署只走 `experience approve`，不进审批账本）。
+**下一道坎**：把 usage 从 demo 任务推到真实任务；~~把 approvals 接进「经验部署」这一步~~（2026-12-14 晚已接，见 `docs/EXPERIENCE-REUSE.md` §4）。

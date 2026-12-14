@@ -417,6 +417,7 @@ func (d Decision) TimelineEntry(p Pending) timeline.Entry {
 		Title:   p.Title + " —— " + d.Verdict(),
 		Act:     p.Action,
 		Detail:  p.Body,
+		Refs:    p.Refs,
 		// 判据 1/13：决策的出处（提案）与依据（提案 id 即这一轮的授权起点）。
 		Basis:       "proposal:" + p.ID,
 		DerivedFrom: []string{"proposal:" + p.ID},
@@ -453,6 +454,11 @@ type DecisionReceipt struct {
 }
 
 const decisionsDir = "decisions"
+
+// ReceiptFor 读一份裁决回执（没有就 found=false）。给"经验部署必须凭回执"这类入口用。
+func ReceiptFor(vault, proposalID string) (DecisionReceipt, bool, error) {
+	return readReceipt(receiptPath(vault, proposalID))
+}
 
 func receiptPath(vault, proposalID string) string {
 	return filepath.Join(vault, decisionsDir, proposalID+".json")

@@ -42,7 +42,7 @@ anc experience add --id exp-xxx --title … --claim … --scope … \
   --situation "客户在比价" --signals "连问三次折扣" --decision "先确认预算口径" \
   --action "复述预算再给区间价" --counterexample "客户已到底价时不必再问" \
   --from harness:<id>#turn-42 --by alice
-anc experience approve … --by bob --why …   # 人点头
+anc experience propose … → approvals decide --signal approve → experience approve … --approval <提案id>   # 人点头（留审批回执）
 anc experience deploy  … --by bob           # 生效 → skills/
 ```
 

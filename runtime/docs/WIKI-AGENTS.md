@@ -80,7 +80,7 @@ synthesizer  →  anc wiki index                 （只写 _index.md）
 ① 接入      trail 读 CC/Codex/DSH 的原生记录 → 失败与拒绝变成卡点（有 refs）
 ② 落下来    timeline 记一条 case；blocker/breakthrough 记事实
 ③ 蒸馏      distill draft 出草稿；check 拦不合格的（5 项失败就不许发布）
-④ 人点头    experience approve → deploy（写 skills/）
+④ 人点头    experience propose → approvals decide → experience approve --approval → deploy（写 skills/）
 ⑤ 回流      岗位声明 skills → context pack 里拿得到正文
 ⑥ wiki      janitor scan → curator compact（旧版归档）→ synthesizer index
 ⑦ 周期      effect 看：哪些没人用（陈旧）、哪类卡点没减少
