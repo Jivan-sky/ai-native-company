@@ -60,7 +60,10 @@ step "⑧ 人确认 → 生效（这一圈直接走 experience 对象）"
 "${BIN}" experience add --vault "${VAULT}" --id "exp-q3-diff-${STAMP}" --title "对账差异补进合同" \
   --claim "把差异按发票号+金额列成三行，附在合同末尾" --scope "trade/对账" \
   --from "case:${TID}" --by "${A}" >/dev/null
-"${BIN}" experience approve --vault "${VAULT}" --id "exp-q3-diff-${STAMP}" --by bob --why "可复用" | tail -1
+"${BIN}" experience propose --vault "${VAULT}" --id "exp-q3-diff-${STAMP}" --by "${A}" --domain trade --why "可复用" | tail -3
+"${BIN}" approvals decide "${VAULT}" "exp-approve-exp-q3-diff-${STAMP}" --by bob --signal approve --why "可复用" | tail -3
+"${BIN}" experience approve --vault "${VAULT}" --id "exp-q3-diff-${STAMP}" --by bob --why "可复用" \
+  --approval "exp-approve-exp-q3-diff-${STAMP}" | tail -1
 "${BIN}" experience deploy --vault "${VAULT}" --id "exp-q3-diff-${STAMP}" --by bob | tail -1
 
 step "⑧.5 岗位声明（把新技能挂到 manager 的 skills 上）"

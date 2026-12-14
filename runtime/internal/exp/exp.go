@@ -55,9 +55,13 @@ type Experience struct {
 	// ApprovedDigest 是**确认那一刻**的内容指纹。部署时当前内容必须与它一致 ——
 	// 否则"确认的是 A、部署的是 B"，判据 7 就被绕过了。
 	ApprovedDigest string
-	At             string // 最近一次状态变更
-	Version        int    // 部署版本：每次 deploy +1
-	Note           string
+	// ApprovalRef 是这次确认背后的**审批回执**（approvals 提案 id）。
+	// 为什么要有它：experience approve 原本是个单点动作，留下 approved_by 就完事；
+	// 但"谁批的、凭什么、可否决"需要一张回执 —— 它指回 decisions/<提案id>.json。
+	ApprovalRef string
+	At          string // 最近一次状态变更
+	Version     int    // 部署版本：每次 deploy +1
+	Note        string
 	// Harness / Model 是「这条经验是谁在什么模型上抽出来的」；空 = 没记。
 	Harness string
 	Model   string
@@ -80,6 +84,7 @@ type Entry struct {
 	FromStatus  string `json:"from_status,omitempty"`
 	ToStatus    string `json:"to_status"`
 	Version     int    `json:"version,omitempty"`
+	ApprovalRef string `json:"approval_ref,omitempty"` // 这次确认的审批回执（提案 id）
 	Digest      string `json:"digest,omitempty"`       // 部署时的**经验**内容指纹
 	SkillDigest string `json:"skill_digest,omitempty"` // 部署时写出的 SKILL.md 指纹
 }
@@ -126,7 +131,16 @@ func Add(vault string, e Experience) (Experience, error) {
 }
 
 // Approve 是**唯一**能让经验有资格生效的动作，必须留人。
+//
+// 不带审批回执的版本（库层保留，供老调用方与单测）；CLI 的 approve 走 ApproveWithRef。
 func Approve(vault, id, by, why string) (Experience, error) {
+	return ApproveWithRef(vault, id, by, why, "")
+}
+
+// ApproveWithRef 是带审批回执的确认：ref = decisions/<提案id>.json 里的提案 id。
+// 校验"回执存在、是同意、批准人对得上、批的确实是这条经验"是 CLI 的活（见 experience.go）；
+// 这里只负责把它记进经验与台账。
+func ApproveWithRef(vault, id, by, why, ref string) (Experience, error) {
 	e, err := Get(vault, id)
 	if err != nil {
 		return Experience{}, err
@@ -142,10 +156,14 @@ func Approve(vault, id, by, why string) (Experience, error) {
 	d := contentDigest(e)
 	from := e.Status
 	e.Status, e.ApprovedBy, e.ApprovedDigest, e.At = StatusApproved, by, d, time.Now().Format(time.RFC3339)
+	if strings.TrimSpace(ref) != "" {
+		e.ApprovalRef = strings.TrimSpace(ref)
+	}
 	if err := save(vault, e); err != nil {
 		return Experience{}, err
 	}
-	return e, appendLedger(vault, Entry{At: e.At, Action: "approve", ID: id, By: by, Why: why, FromStatus: from, ToStatus: e.Status})
+	return e, appendLedger(vault, Entry{At: e.At, Action: "approve", ID: id, By: by, Why: why,
+		ApprovalRef: strings.TrimSpace(ref), FromStatus: from, ToStatus: e.Status})
 }
 
 // Deploy 让经验真正生效。**未确认一律拒**——这是执行者唯一要守的那条。
@@ -332,6 +350,9 @@ func render(e Experience) string {
 	if e.ApprovedDigest != "" {
 		fmt.Fprintf(&b, "approved_digest: %s\n", e.ApprovedDigest)
 	}
+	if e.ApprovalRef != "" {
+		fmt.Fprintf(&b, "approval_ref: %s\n", e.ApprovalRef)
+	}
 	fmt.Fprintf(&b, "at: %s\nversion: %d\n", e.At, e.Version)
 	// 六格：单行写进 frontmatter（空的不写，读回来就是空）
 	for _, kv := range [][2]string{
@@ -398,6 +419,8 @@ func parse(s string) (Experience, error) {
 			e.By = v
 		case "approved_by":
 			e.ApprovedBy = v
+		case "approval_ref":
+			e.ApprovalRef = v
 		case "approved_digest":
 			e.ApprovedDigest = v
 		case "at":

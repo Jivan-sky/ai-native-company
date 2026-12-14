@@ -14,7 +14,7 @@
 | ⑤ settle | A 侧（dshbot） | `anc task settle <vault> <id> --by dshbot --status done --note … --refs …` |
 | ⑥ 蒸馏候选 | 任意 | `anc distill ls <vault>` |
 | ⑦ 草稿 | 任意（不落盘） | `anc distill draft <vault> <case> --name <技能名>` |
-| ⑧ 确认+生效 | 人（bob） | `anc experience approve / deploy` |
+| ⑧ 确认+生效 | 人（bob） | `anc experience propose` → `approvals decide` → `experience approve --approval` → `deploy` |
 | ⑨ 岗位声明 | 人 | 在 `roles/<岗位>/persona.md` 的 `skills:` 里加一行 |
 | ⑩ 另一侧可见 | **B 侧** | `anc context pack <vault> --who codexbot` |
 

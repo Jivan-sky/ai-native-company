@@ -39,8 +39,25 @@ anc case trace <vault> T-EXP-USE
 | M2 经验回流率 | deployed 经验里被**后续任务**（带 task 的 usage）用过的比例 | 1/4（demo） |
 | 怎么算「复用」 | ONLY `usage.jsonl`；部署物引用（SKILL.md / ledger / persona）**不算** | — |
 
-## 4. 还差什么
+## 4. 确认也走审批（2026-12-14 接上）
 
+`experience approve` 不再是一个单点动作：必须凭 `approvals` 的回执。
+
+```bash
+anc experience propose --vault D --id exp-x --by dshbot --domain trade --why "可复用"
+#   → 提案 id 固定为 exp-approve-exp-x；该谁批从域表解
+anc approvals decide D exp-approve-exp-x --by bob --signal approve --why "可复用"
+anc experience approve --vault D --id exp-x --by bob --why "可复用" --approval exp-approve-exp-x
+anc experience deploy --vault D --id exp-x --by bob
+```
+
+`approve` 会核对四件事，缺一件就拒：回执存在；信号是 approve；**回执上的批准人 == --by**；
+回执的 refs 里确实是这条经验（`exp:<id>`）。通过后：
+- 经验 frontmatter 写 `approval_ref: exp-approve-exp-x`（指回 `decisions/exp-approve-exp-x.json`）
+- 台账那一行带 `approval_ref`
+- `deploy` 会拒「approved 但没有 approval_ref」的经验（老的 4 条已 deployed，不受影响）
+
+**还差什么**：
 - 把 usage 从 demo 任务推到真实业务任务（现在只有 `T-EXP-USE` 一条）
-- 经验**部署**这一步还不走 `anc approvals`（现在只走 `experience approve`）——决策账本里看不到「谁批了这条经验」
+- 审批的提案人是 agent（`dshbot`），批准人是 demo 里的 `bob`——不是真人
 - 六格字段仍 0/4
