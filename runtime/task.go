@@ -459,6 +459,7 @@ func cmdTaskSettle(args []string) int {
 	kind := fs.String("kind", "execution", "decision / execution / note")
 	refs := fs.String("refs", "", "引用，逗号分隔")
 	commit := fs.String("commit", "", "这次结账对应的 git 提交（短 sha）；不自动猜 HEAD")
+	experience := fs.String("experience", "", "这次任务用了哪些已部署经验（id，逗号分隔）—— 记 usage 并进 refs")
 	flagArgs, pos := splitArgs(args, map[string]bool{})
 	if err := fs.Parse(flagArgs); err != nil {
 		return 2
@@ -484,9 +485,15 @@ func cmdTaskSettle(args []string) int {
 			refList = append(refList, s)
 		}
 	}
+	var expList []string
+	for _, e := range strings.Split(*experience, ",") {
+		if v := strings.TrimSpace(e); v != "" {
+			expList = append(expList, v)
+		}
+	}
 	res, err := tasksettle.Settle(st, abs, pos[1], tasksettle.Opts{
 		By: *by, Title: *title, Status: *status, Kind: *kind, Note: *note, Refs: refList,
-		Commit: *commit, Bind: true,
+		Commit: *commit, Bind: true, Experience: expList,
 	})
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "结账没成：%v\n", err)
@@ -498,6 +505,7 @@ func cmdTaskSettle(args []string) int {
 		if res.Task.ID != "" {
 			fmt.Printf("  热层     %s 已清走\n", res.Task.ID)
 		}
+		printUseErrs(res.UseErrs)
 		return 0
 	}
 	fmt.Println("anc task settle —— 先落库，再清热层")
@@ -506,6 +514,10 @@ func cmdTaskSettle(args []string) int {
 	fmt.Printf("  这一条   id=%s kind=%s status=%s by=%s\n",
 		res.Entry.ID, dashIfEmpty(res.Entry.Kind), dashIfEmpty(res.Entry.Status), dashIfEmpty(res.Entry.By))
 	fmt.Printf("  热层     %s 已清走（进行中 → 历史）\n", res.Task.ID)
+	if len(expList) > 0 {
+		fmt.Printf("  经验     本次用了 %s（已记 usage，并进 refs）\n", strings.Join(expList, ", "))
+	}
+	printUseErrs(res.UseErrs)
 
 	// 结账即触发蒸馏（学 Hermes：学习闭环挂在会话边界上）。
 	// 只产出 **candidate**，不自动部署 —— 改 Agent 行为的东西必须有人签字（判据 7）。
@@ -582,4 +594,11 @@ func cmdTaskRoute(args []string) int {
 		return 0
 	}
 	return 1
+}
+
+// printUseErrs 把「没记上的经验使用」显式报出来（结账本身已落库，不回滚）。
+func printUseErrs(errs []string) {
+	for _, e := range errs {
+		fmt.Fprintf(os.Stderr, "  经验使用没记上：%s\n", e)
+	}
 }

@@ -68,6 +68,9 @@ func cmdCase(args []string) int {
 	if len(tr.Authors) > 0 {
 		fmt.Printf("  作者    %s\n", strings.Join(tr.Authors, " "))
 	}
+	if len(tr.Experiences) > 0 {
+		fmt.Printf("  经验    %s\n", strings.Join(tr.Experiences, " "))
+	}
 	if len(tr.Sessions) > 0 {
 		fmt.Printf("  会话    %v\n", tr.Sessions)
 	}

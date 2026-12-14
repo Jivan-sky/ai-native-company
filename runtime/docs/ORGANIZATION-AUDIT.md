@@ -93,7 +93,7 @@
 | demo 库 timeline | 35 条 / 20 个 case；done 24、failed 10、ok 1 | 会话指针 1、提交指针 1；harness/model 各 1 |
 | demo 库 audit | 62 条（invoke 40、read 22） | harness 0、model 0 |
 | 经验对象 | **4 条**（全 deployed，全部有 approved_by） | 六格字段 **0** 条 |
-| grants / members / roles | 2 / 4 / 2 | **没有 approvals 目录** |
+| grants / members / roles | 2 / 4 / 2 | 审批回执 3 条（在 `decisions/`，2026-11-14/21 的历史夹具）—— 初版看的是 `approvals/` 目录，记成了 0，见 §11 更正 |
 | 知识库 | 61 篇；source 58 篇；**reviewed_at 0 篇** | 只读 |
 | 会话 | DSH 36 条 + Codex 76 条 | 只看条数，未读正文 |
 
@@ -193,7 +193,7 @@
 | M3 | 知识确认率 | ≥50% | **0/61（0%）**；source 58/61（95%） | ❌ |
 | M4 | 作者三件套覆盖（timeline/audit） | ≥90% | **1/35（3%）；0/62（0%）** | ❌ |
 | M5 | 失败闭环率 | ≥80% | **5/10（50%）** | ❌ |
-| M6 | 决策权使用 | ≥1 条 approvals | **0**（无 approvals 目录；grants 2） | ❌ |
+| M6 | 决策权使用 | ≥1 条 approvals | **3**（`decisions/` 历史回执，2026-11-14/21；grants 2） | ✅（但全是夹具，见 §11） |
 | M7 | 可重算闭环数 | ≥3 | **2**（rag assess、org-audit；压测是一次性 → 不计） | ❌（接近） |
 | M8 | 任务闭环率 | ≥60% | **67%**（55/82） | ✅ |
 | M9 | 模型署名覆盖率 | 100% | **62%**（57/92）；hook 后 96%（23/24） | ❌ |
@@ -211,7 +211,7 @@
 | P2 显性化 | 61 知识卡（95% 有 source）、4 经验（全 approved_by）；但 0 reviewed_at、六格 0 | **部分**（只有外化） |
 | P3 回流 | 0 条经验被后续任务引用；无 `used_by` 字段/查询 | **无** |
 | P4 可衡量 + Looping | 只有 RAG 一条闭环可重算；失败后闭环 50%；署名规则改了 5 版 | **弱** |
-| P5 决策权 | grants 2 条；approvals 0；关单无独立签批 | **名有实无** |
+| P5 决策权 | grants 2 条；审批回执 3 条（2026-11-14/21，夹具）；关单无独立签批；**经验部署不走 approvals** | **有记录、无真实使用** |
 | P6 小单元交接 | C7 交接干净、C6 一次查清；但交接单在桌面、缺会话指针（1/35） | **部分** |
 | P7 模型透明 | 提交署名 62%→96%；timeline/audit 新字段 3%/0%；**没有模型间结论对照** | **部分** |
 
@@ -229,7 +229,7 @@
 1. **经验没有回流**（M2=0）。4 条 deployed 经验，只出现在自己的 SKILL.md / ledger / persona 里，没有任何后续任务引用它们。李彦宏说的"让一个人的经验成为整个组织的能力"，在 ANC 里**只做到"让一个人的经验变成一份文件"**。
 2. **知识没有确认**（M3=0/61）。有 source 不等于被确认；没有 reviewed_at，就没有人能说"这条我核过"。
 3. **溯源字段只在代码里**（M4=3%/0%）。`harness` / `model` 字段是新加的，demo 数据是旧的；**新能力还没被真实数据验证过**。
-4. **决策权是空的**（M6=0）。没有 approvals 记录；"谁批的"在 C1 里是"用户让我做"，不是签批；"谁验的"只有 `by` 字段。
+4. **决策权只在夹具里**。`decisions/` 有 3 条审批回执（2026-11-14/21，demo 夹具），但**经验部署不走 approvals**；"谁批的"在 C1 里是"用户让我做"，不是签批；"谁验的"只有 `by` 字段。
 5. **一半失败没闭环**（M5=5/10）。`app:hello` 3 次失败 + `job:drill-nosecret` / `job:drill-offline` 各 1 次，后面没有 done/ok；`app:hello-model` 的 5 次失败各自有后续。
 6. **规则改了 5 版**（C4）。署名格式从"厂商"改到"型号"，每次都是用户指出后再改——**没有预检、没有判据**。
 7. **大决定不进库**（C5）。470 条历史作者改写，仓库里零痕迹；重建只能靠会话。**组织记忆存在聊天记录里，等于不存在。**
@@ -245,8 +245,8 @@
 
 | 优先 | 动作 | 验收判据 | 负责角色 |
 |---|---|---|---|
-| P0 | **经验回流**：给 deployed 经验加 `used_by` 引用，在任务/结账时记录"用了哪条经验" | 至少 1 条经验被后续 timeline/task 引用；或明确记录 0 并说明 | manager（bob） |
-| P0 | **决策权真实用一次**：经验部署走一次 approvals（谁批、凭什么、可否决） | 出现 1 条 approvals 记录 + 1 条 grant 变更，可被 `case trace` 找到 | manager / alice |
+| ~~P0~~ | ~~**经验回流**：给 deployed 经验加 `used_by` 引用~~ → **已做（2026-12-14）**：`experiences/usage.jsonl` + `task settle --experience` + `anc experience use` | 1/4 条被后续任务引用（`T-EXP-USE` 用了 `exp-q3-diff`），见 §11 | manager（bob） |
+| ~~P0~~ | ~~**决策权真实用一次**：经验部署走一次 approvals~~ → **已做（2026-12-14）**：给 new-hire 开 trade 只读的提案 → bob 点头 → grant 落盘 | 回执 + grant + `case trace` 三处可查（见 §11） | manager / alice |
 | P1 | **失败闭环**：failed 之后必须有 done/ok 或"接受不修"的显式决定 | 失败闭环率 ≥80%（现 50%） | system（anc） |
 | P1 | **指标扩容**：每个能力件至少 1 个可重算指标 | `org-audit.py` 里 M2/M5/M6 从"0/无"变"有数字"；`anc effect` 给出 stale/reuse | governance |
 | P1 | **知识确认**：给 61 篇补 reviewed_at（或明确弃用该字段） | 覆盖率 ≥50% 或字段废弃 | knowledge owner |
@@ -319,3 +319,82 @@ anc case trace /tmp/loop-cli T-Q3-001
 # 提交署名核对
 bash runtime/dev/commit-model-check.sh HEAD
 ```
+
+---
+
+## 11. 更正与动作后复测（2026-12-14 晚）
+
+### 11.1 更正：M6 不是 0，是 3
+
+初版把「决策权使用」记成 0，依据是「没有 approvals 目录」。**错在找错了地方**：审批回执写在 `decisions/`，不在 `approvals/`。复核发现 3 条 2026-11-14/21 的回执（两份 `member:... 申请 trade 的权`，一份「给客户 E 的续约报价 32 万/年」），各自的 timeline 与 audit 记录都在。
+
+- M6 实测改为 **3**（阈值 ≥1 通过）
+- **按预注册的否证条件：这推翻了「决策权是空壳」**。准确的说法是：**审批机制存在且被夹具用过；但没用进经验部署路径，也没有真实组织使用**
+- 「初版记录」保留在 §5/§6/§7 的原句里，不回改——**改数据要留痕**
+
+### 11.2 动作一：经验回流（P0）已做
+
+- `internal/exp`：新增 `experiences/usage.jsonl`（`Use{at,id,by,task,note,harness,model}`）；
+  `RecordUse` 只允许**已部署**经验；同一 (id, task) 重复记只留一条
+- `anc experience use --vault D --id ID --by WHO [--task T] [--note N]`
+- `anc task settle ... --experience exp-q3-diff`：结账时记 usage，并把 `exp:exp-q3-diff` 并进 refs
+- `anc case trace`：新增「经验」行（从 refs 的 `exp:` 读）
+
+实测（demo 库）：
+
+```
+$ anc task settle /tmp/loop-cli T-EXP-USE --by bob --status done --experience exp-q3-diff --commit abc1234
+  经验     本次用了 exp-q3-diff（已记 usage，并进 refs）
+
+$ cat experiences/usage.jsonl
+{"at":"2026-12-14T23:11:57+08:00","id":"exp-q3-diff","by":"bob","task":"T-EXP-USE","harness":"dsh","model":"DeepSeek V4.1 Flash"}
+
+$ anc case trace /tmp/loop-cli T-EXP-USE
+  作者    [bob]
+  经验    exp-q3-diff
+  引用    [exp:exp-q3-diff session:session-exp-use commit:abc1234]
+```
+
+**M2 从 0/4 → 1/4**（`exp-q3-diff` 被后续任务 `T-EXP-USE` 引用）。注意：这仍是 demo 库里的任务，不是真实业务任务。
+
+### 11.3 动作二：决策权用一次（P0）已做
+
+走的是**已有的** approvals 流程（没有另造一套）：
+
+```
+$ anc approvals add /tmp/loop-cli /tmp/prop-newhire-read.json
+  提案 id   prop-newhire-read-trade
+  该谁批    manager（岗位 —— 人名由展示层现算）
+
+$ anc approvals decide /tmp/loop-cli prop-newhire-read-trade --by bob --signal approve --why "经验要用起来；先给只读，可随时撤回"
+  决定      同意：…（bob）
+  落库      timeline/2026-12.bob.jsonl
+  审计      audit/2026-12.bob.jsonl
+
+$ anc authz grant /tmp/loop-cli --slug newhire-trade-read --from member:alice --to member:new-hire     --action read --object domain:trade --by member:alice --reason "批准提案 prop-newhire-read-trade：读 trade 域经验 exp-q3-diff"
+  grants/newhire-trade-read.md 落盘
+```
+
+`anc case trace /tmp/loop-cli prop-newhire-read-trade` 能看到：timeline 的 decision 行 + 审计 1 条（bob invoke trade → ok）。
+**注意**：决定这一步是 demo 里的 bob，不是真人；**approvals 只认三个字 approve/reject/hold**（可否决），本流程三个信号都可走。
+
+### 11.4 复跑（同一脚本，动作之后）
+
+```
+提交 488 条（12-11 起 94 条）
+timeline 37 条（+2）；audit 63 条（+1）
+经验 4 条；被任务用过 1 次 / 1 条 ['exp-q3-diff']
+决策权 grants 3、审批回执 4、members 4、roles 2
+知识卡 61 篇；source 58；reviewed_at 0
+```
+
+### 11.5 结论修正
+
+初版说「缺的是三样闭环：经验回流、度量、决策权真实使用」。动作之后：
+
+- **经验回流**：从 0 → 1（一条 demo 任务）；机制有了，**量还不够**
+- **决策权**：机制本来就有（3 条夹具回执）；现在多了 1 条真实走过全流程的（提案→点头→grant→可追溯）
+- **度量**：`org-audit.py` 能输出 M2/M5/M6；M7 仍只 2 条可重算闭环
+- **没变的**：M3 reviewed_at=0、M4 溯源覆盖 3%/0%、M5 失败闭环 50%、六格 0/4
+
+**下一道坎**：把 usage 从 demo 任务推到真实任务；把 approvals 接进「经验部署」这一步（现在经验部署只走 `experience approve`，不进审批账本）。

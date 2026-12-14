@@ -166,3 +166,41 @@ func TestExperienceCarriesProvenance(t *testing.T) {
 		t.Fatalf("读回来丢了：%+v", got)
 	}
 }
+
+// 只有已部署的经验能被记为「被用过」；同一 (id, task, by) 重复记只留一条（settle 会重投）。
+func TestRecordUseRequiresDeployedAndDedupes(t *testing.T) {
+	v := t.TempDir()
+	t.Setenv("DSH_SESSION_ID", "")
+	t.Setenv("CODEX_HOME", "/nonexistent")
+	t.Setenv("ANTHROPIC_MODEL", "claude-opus-5-5")
+	e, err := Add(v, Experience{ID: "exp-u", Title: "t", Claim: "c", Scope: "s", From: []string{"case:x"}, By: "alice"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := RecordUse(v, Use{ID: e.ID, By: "bob", Task: "T-1"}); err == nil {
+		t.Fatal("candidate 还没部署，不该记成被用过")
+	}
+	if _, err := Approve(v, e.ID, "alice", "ok"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Deploy(v, e.ID, "alice"); err != nil {
+		t.Fatal(err)
+	}
+	u1, err := RecordUse(v, Use{ID: e.ID, By: "bob", Task: "T-1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if u1.Model != "Claude Opus 5.5" {
+		t.Fatalf("使用记录要带模型：%+v", u1)
+	}
+	if _, err := RecordUse(v, Use{ID: e.ID, By: "bob", Task: "T-1"}); err != nil {
+		t.Fatal(err)
+	}
+	uses, err := Uses(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(uses) != 1 {
+		t.Fatalf("重复记同一 (id,task,by) 该只留一条，拿到 %d 条", len(uses))
+	}
+}

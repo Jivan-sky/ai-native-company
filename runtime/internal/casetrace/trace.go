@@ -28,6 +28,8 @@ type Trace struct {
 	Sessions []string       `json:"sessions,omitempty"`
 	Audits   []audit.Record `json:"audits,omitempty"`
 	Commits  []string       `json:"commits,omitempty"`
+	// Experiences 是这条线用到的已部署经验（refs 里的 exp:<id>）。
+	Experiences []string `json:"experiences,omitempty"`
 	// Gaps 是"这条线现在缺什么"——必须跟着结果一起给。
 	Gaps []string `json:"gaps,omitempty"`
 }
@@ -57,6 +59,7 @@ func Collect(vault, caseID, repo string) (Trace, error) {
 		}
 	}
 	t.Refs = uniq(t.Refs)
+	t.Experiences = uniq(t.Experiences)
 	for _, r := range t.Refs {
 		for _, m := range reHarnessRef.FindAllStringSubmatch(r, -1) {
 			t.Sessions = append(t.Sessions, m[1])
@@ -68,6 +71,10 @@ func Collect(vault, caseID, repo string) (Trace, error) {
 		// 结账时 --commit 落的 `commit:<sha>` 也认：不用 --repo 也能看见"改了哪一次"
 		if strings.HasPrefix(r, "commit:") {
 			t.Commits = append(t.Commits, strings.TrimPrefix(r, "commit:"))
+		}
+		// 经验引用：结账时 --experience 落的 `exp:<id>`；追溯时能看出这刀用了哪条经验
+		if strings.HasPrefix(r, "exp:") {
+			t.Experiences = append(t.Experiences, strings.TrimPrefix(r, "exp:"))
 		}
 	}
 	t.Sessions = uniq(t.Sessions)

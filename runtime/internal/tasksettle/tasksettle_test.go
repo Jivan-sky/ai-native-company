@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"anc/internal/exp"
 	"anc/internal/hot"
 	"anc/internal/timeline"
 )
@@ -355,5 +356,42 @@ func TestSettleReplayAtInterruptPoints(t *testing.T) {
 	doc, _ := timeline.Load(vault2)
 	if n := len(doc.Entries); n != 1 {
 		t.Fatalf("三个点位走完，账上只该有 1 条终态，实际 %d", n)
+	}
+}
+
+// 结账时声明用了哪条经验：并进 refs（exp:<id>）并记一条 usage —— 这是「经验回流」的凭据。
+func TestSettleRecordsExperienceUse(t *testing.T) {
+	vault := t.TempDir()
+	if _, err := exp.Add(vault, exp.Experience{ID: "exp-s", Title: "t", Claim: "c", Scope: "s",
+		From: []string{"case:x"}, By: "anc"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := exp.Approve(vault, "exp-s", "alice", "ok"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := exp.Deploy(vault, "exp-s", "alice"); err != nil {
+		t.Fatal(err)
+	}
+	st := &fakeSettleStore{m: map[string]hot.State{"t-1": settledTask()}}
+	res, err := Settle(st, vault, "t-1", Opts{At: settleAt, Experience: []string{"exp-s"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Contains(res.Entry.Refs, "exp:exp-s") {
+		t.Fatalf("refs 里该有 exp:exp-s：%v", res.Entry.Refs)
+	}
+	uses, err := exp.Uses(vault)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(uses) != 1 || uses[0].Task != "t-1" || uses[0].ID != "exp-s" {
+		t.Fatalf("usage 该记一条 task=t-1 / exp-s：%+v", uses)
+	}
+	// 重投同一条 settle：usage 不该重复
+	if _, err := Settle(st, vault, "t-1", Opts{At: settleAt, Experience: []string{"exp-s"}}); err != nil {
+		t.Fatal(err)
+	}
+	if uses, _ = exp.Uses(vault); len(uses) != 1 {
+		t.Fatalf("重投不该再记一条：%+v", uses)
 	}
 }
